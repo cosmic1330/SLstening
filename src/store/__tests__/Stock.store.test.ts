@@ -43,6 +43,27 @@ describe("Stock.store category memberships", () => {
     expect(useStocksStore.getState().stocks.map((item) => item.id)).toEqual(["2330"]);
   });
 
+  it("commits the first category and its stock together and reloads both", async () => {
+    await useStocksStore.getState().reload();
+    useStocksStore.setState({ menu: [stock("2330")] });
+    await expect(useStocksStore.getState().addCategory("Watchlist", "missing")).rejects.toThrow("STOCK_NOT_FOUND");
+    expect(useStocksStore.getState().categories).toEqual([]);
+    expect(save).not.toHaveBeenCalled();
+
+    await useStocksStore.getState().addCategory(" Watchlist ", "2330");
+    const [category] = useStocksStore.getState().categories;
+    expect(category).toMatchObject({ name: "Watchlist", stockIds: ["2330"] });
+    expect(save).toHaveBeenCalledOnce();
+
+    resetState();
+    await useStocksStore.getState().reload();
+    expect(useStocksStore.getState()).toMatchObject({
+      categories: [category],
+      stocks: [stock("2330")],
+      activeCategoryId: category.id,
+    });
+  });
+
   it("selects the first category after deleting the active category, then uses an empty sentinel", async () => {
     await useStocksStore.getState().reload();
     await useStocksStore.getState().addCategory("First");

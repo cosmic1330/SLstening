@@ -2,6 +2,7 @@ use crate::account::{
     validate_indicator_settings, validate_snapshot, AccountManager, AccountSnapshot,
     AccountStateResult, CategoryRecord, IndicatorSettings, StockRecord,
 };
+use crate::agent_presence::{AgentClientActivity, AgentPresence, AgentTask};
 use crate::commands::chip;
 use crate::local_preferences::LocalPreferencesManager;
 use crate::market_watcher::{is_global_symbol, HistoryPoint, MarketManager, MarketTick};
@@ -37,6 +38,7 @@ pub struct AgentGateway {
     available: bool,
     error: Option<String>,
     last_client_activity_at: Arc<AtomicU64>,
+    presence: Arc<AgentPresence>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -49,6 +51,7 @@ pub struct AgentGatewayConfig {
     pub protocol_version: String,
     pub error: Option<String>,
     pub last_client_activity_at: Option<u64>,
+    pub clients: Vec<AgentClientActivity>,
 }
 
 impl AgentGateway {
@@ -64,6 +67,7 @@ impl AgentGateway {
                 0 => None,
                 value => Some(value),
             },
+            clients: self.presence.snapshot(Instant::now()),
         }
     }
 
@@ -85,6 +89,7 @@ impl AgentGateway {
             available: false,
             error: Some(sanitize_gateway_error(&error.into())),
             last_client_activity_at: Arc::new(AtomicU64::new(0)),
+            presence: Arc::new(AgentPresence::default()),
         }
     }
 }
@@ -108,6 +113,7 @@ struct GatewayContext {
     app: AppHandle,
     rate: Arc<Mutex<RateLimit>>,
     last_client_activity_at: Arc<AtomicU64>,
+    presence: Arc<AgentPresence>,
 }
 
 #[derive(Clone)]
@@ -197,6 +203,14 @@ struct RpcRequest {
     params: Value,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PresenceNotice {
+    client_name: Option<String>,
+    #[serde(default)]
+    disconnect: bool,
+}
+
 pub fn start(
     app: &AppHandle,
     account: AccountManager,
@@ -231,6 +245,7 @@ pub fn start(
     }
 
     let last_client_activity_at = Arc::new(AtomicU64::new(0));
+    let presence = Arc::new(AgentPresence::default());
     let context = GatewayContext {
         token,
         port,
@@ -245,6 +260,7 @@ pub fn start(
             active: 0,
         })),
         last_client_activity_at: Arc::clone(&last_client_activity_at),
+        presence: Arc::clone(&presence),
     };
     let limiter = ConnectionLimiter::new(AGENT_MAX_WORKERS);
     let cleanup_path = discovery_path.clone();
@@ -312,6 +328,7 @@ pub fn start(
         available: true,
         error: None,
         last_client_activity_at,
+        presence,
     })
 }
 
@@ -429,7 +446,9 @@ fn handle_connection(mut stream: TcpStream, context: GatewayContext) -> Result<(
         }
     };
     let mut dispatch_succeeded = false;
-    let result = if request.path == "/mcp" && request.method == "POST" {
+    let result = if matches!(request.path.as_str(), "/mcp" | "/mcp/presence")
+        && request.method == "POST"
+    {
         if !constant_time_eq(
             request.authorization.as_deref().unwrap_or(""),
             &format!("Bearer {}", context.token),
@@ -437,10 +456,32 @@ fn handle_connection(mut stream: TcpStream, context: GatewayContext) -> Result<(
             Err((401, "UNAUTHORIZED".to_string()))
         } else if !origin_allowed(request.origin.as_deref()) {
             Err((403, "ORIGIN_FORBIDDEN".to_string()))
+        } else if request.path == "/mcp/presence" {
+            match (
+                request.client_id.as_deref(),
+                serde_json::from_slice::<PresenceNotice>(&request.body),
+            ) {
+                (Some(id), Ok(notice)) => {
+                    if notice.disconnect {
+                        context.presence.remove(id);
+                    } else {
+                        context
+                            .presence
+                            .touch(id, notice.client_name.as_deref(), Instant::now());
+                    }
+                    Ok((200, "null".to_string()))
+                }
+                _ => Err((400, "INVALID_PRESENCE".to_string())),
+            }
         } else if !enter_request(&context.rate) {
             Err((429, "RATE_LIMITED".to_string()))
         } else {
-            let result = dispatch_rpc(&context, &request.body, request_deadline);
+            let result = dispatch_rpc(
+                &context,
+                &request.body,
+                request.client_id.as_deref(),
+                request_deadline,
+            );
             dispatch_succeeded = result
                 .as_ref()
                 .map(|response| response.get("error").is_none())
@@ -466,6 +507,7 @@ struct HttpRequest {
     path: String,
     authorization: Option<String>,
     origin: Option<String>,
+    client_id: Option<String>,
     body: Vec<u8>,
 }
 
@@ -533,6 +575,15 @@ fn read_http_request(stream: &mut TcpStream, port: u16) -> Result<HttpRequest, S
         path: path.to_string(),
         authorization: headers.get("authorization").cloned(),
         origin: headers.get("origin").cloned(),
+        client_id: headers
+            .get("x-slistening-client-id")
+            .filter(|value| {
+                value.len() == 36
+                    && value
+                        .bytes()
+                        .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+            })
+            .cloned(),
         body,
     })
 }
@@ -562,6 +613,7 @@ fn write_http_response(
 fn dispatch_rpc(
     context: &GatewayContext,
     bytes: &[u8],
+    client_id: Option<&str>,
     deadline: Instant,
 ) -> Result<Value, (u16, String)> {
     let request: RpcRequest =
@@ -575,18 +627,27 @@ fn dispatch_rpc(
     }
     let id = request.id.clone().unwrap_or(Value::Null);
     match request.method.as_str() {
-        "initialize" => Ok(rpc_result(
-            id,
-            json!({
-                "protocolVersion": MCP_PROTOCOL_VERSION,
-                "capabilities": {"tools": {"listChanged": false}},
-                "serverInfo": {"name": "SLstening", "version": "0.0.62"}
-            }),
-        )),
+        "initialize" => {
+            if let Some(client_id) = client_id {
+                let name = request
+                    .params
+                    .pointer("/clientInfo/name")
+                    .and_then(Value::as_str);
+                context.presence.touch(client_id, name, Instant::now());
+            }
+            Ok(rpc_result(
+                id,
+                json!({
+                    "protocolVersion": MCP_PROTOCOL_VERSION,
+                    "capabilities": {"tools": {"listChanged": false}},
+                    "serverInfo": {"name": "SLstening", "version": "0.0.62"}
+                }),
+            ))
+        }
         "notifications/initialized" | "notifications/cancelled" => Ok(Value::Null),
         "ping" => Ok(rpc_result(id, json!({}))),
         "tools/list" => Ok(rpc_result(id, json!({"tools": tool_definitions()}))),
-        "tools/call" => match call_tool(context, &request.params, deadline) {
+        "tools/call" => match call_tool(context, &request.params, client_id, deadline) {
             Ok(value) => Ok(rpc_result(id, value)),
             Err((code, message)) if message.contains("REVISION_CONFLICT") => Ok(json!({
                 "jsonrpc":"2.0",
@@ -727,6 +788,7 @@ fn tool(name: &str, description: &str, input_schema: Value) -> Value {
 fn call_tool(
     context: &GatewayContext,
     params: &Value,
+    client_id: Option<&str>,
     deadline: Instant,
 ) -> Result<Value, (i64, String)> {
     let name = params
@@ -737,7 +799,14 @@ fn call_tool(
         .get("arguments")
         .cloned()
         .unwrap_or_else(|| json!({}));
-    let (_content, structured) = execute_tool(context, name, &args, deadline)?;
+    let mut task = client_id
+        .zip(AgentTask::for_tool(name))
+        .and_then(|(client, task)| context.presence.begin(client, task));
+    let result = execute_tool(context, name, &args, deadline);
+    if let Some(task) = &mut task {
+        task.succeeded = result.is_ok();
+    }
+    let (_content, structured) = result?;
     Ok(json!({
         "content":[{"type":"text","text":serde_json::to_string(&structured).unwrap_or_else(|_| "{}".to_string())}],
         "structuredContent":structured,
@@ -2947,6 +3016,7 @@ mod tests {
             available: false,
             error: Some("AGENT_BIND_FAILED".to_string()),
             last_client_activity_at: Arc::new(AtomicU64::new(0)),
+            presence: Arc::new(AgentPresence::default()),
         };
         let config = gateway.config();
         assert!(!config.available);
@@ -2954,8 +3024,18 @@ mod tests {
         assert_eq!(config.last_client_activity_at, None);
         let serialized = serde_json::to_value(&config).expect("config serializes");
         assert!(serialized["lastClientActivityAt"].is_null());
+        assert_eq!(serialized["clients"], json!([]));
         assert!(serialized.get("token").is_none());
         assert!(!config.endpoint.contains("token"));
+    }
+
+    #[test]
+    fn every_published_tool_has_a_readable_presence_category() {
+        for tool in tool_definitions() {
+            let name = tool["name"].as_str().expect("tool name");
+            assert!(AgentTask::for_tool(name).is_some(), "{name}");
+        }
+        assert!(AgentTask::for_tool("unrecognized").is_none());
     }
 
     #[test]

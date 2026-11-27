@@ -17,15 +17,14 @@ interface CategorySectionProps {
 export default function CategorySection({ label, items, icon, pending, activeCategoryId, columns, onSelect }: CategorySectionProps) {
   if (!items.length) return null;
   return (
-    <Box component="section" sx={{ mt: 3 }}>
-      <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 1.5, px: 0.25, color: semanticTokens.analysis.textMuted }}>
+    <Box component="section">
+      <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2, color: semanticTokens.analysis.textMuted }}>
         {icon}
-        <Typography variant="subtitle2" fontWeight={900} sx={{ flex: 1 }}>{label}</Typography>
-        <Typography variant="caption" sx={{ fontVariantNumeric: "tabular-nums" }}>{items.length}</Typography>
+        <Typography component="h3" variant="subtitle2" fontWeight={750}>{label}</Typography>
       </Stack>
-      <List disablePadding sx={{ display: "grid", gridTemplateColumns: { xs: `repeat(${columns.xs}, minmax(0, 1fr))`, sm: `repeat(${columns.sm}, minmax(0, 1fr))` }, columnGap: { xs: 1.5, sm: 2.5 }, rowGap: 1, minWidth: 0 }}>
+      <List disablePadding sx={{ display: "grid", gridTemplateColumns: { xs: `repeat(${columns.xs}, minmax(0, 1fr))`, sm: `repeat(${columns.sm}, minmax(0, 1fr))` }, gap: 2, minWidth: 0 }}>
         {items.map((category) => (
-          <CategoryListItem key={category.id} category={category} icon={icon} selected={category.id === activeCategoryId} pending={pending} onSelect={onSelect} />
+          <CategoryListItem key={category.id} category={category} selected={category.id === activeCategoryId} pending={pending} onSelect={onSelect} />
         ))}
       </List>
     </Box>

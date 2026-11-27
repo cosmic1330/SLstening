@@ -1,20 +1,19 @@
-import { ButtonBase } from "@mui/material";
-import { ReactNode } from "react";
+import { ButtonBase, type ButtonBaseProps } from "@mui/material";
+import { forwardRef } from "react";
 import { WATCHLIST_RADIUS } from "../constants";
 import { semanticTokens } from "../../../theme";
 
-interface MetricTooltipTriggerProps {
+interface MetricTooltipTriggerProps extends ButtonBaseProps {
   ariaLabel: string;
-  children: ReactNode;
 }
 
-export default function MetricTooltipTrigger({
-  ariaLabel,
-  children,
-}: MetricTooltipTriggerProps) {
+const MetricTooltipTrigger = forwardRef<HTMLButtonElement, MetricTooltipTriggerProps>(function MetricTooltipTrigger({ ariaLabel, children, ...props }, ref) {
   return (
     <ButtonBase
+      {...props}
+      ref={ref}
       type="button"
+      disableRipple
       aria-label={ariaLabel}
       onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
@@ -26,12 +25,14 @@ export default function MetricTooltipTrigger({
         cursor: "help",
         display: "flex",
         alignItems: "center",
-        justifyContent: "center",
+        justifyContent: "flex-start",
         width: "100%",
-        minWidth: 44,
-        minHeight: 44,
-        p: 0,
+        minWidth: 0,
+        minHeight: 42,
+        px: 1,
+        py: 1,
         borderRadius: WATCHLIST_RADIUS,
+        "&:hover": { bgcolor: semanticTokens.analysis.surfaceSubtle },
         "&:focus-visible": {
           outline: `2px solid ${semanticTokens.analysis.focus}`,
           outlineOffset: 1,
@@ -41,4 +42,6 @@ export default function MetricTooltipTrigger({
       {children}
     </ButtonBase>
   );
-}
+});
+
+export default MetricTooltipTrigger;

@@ -1,5 +1,4 @@
-import RefreshIcon from "@mui/icons-material/Refresh";
-import { Box, Button, Skeleton, Stack, Typography } from "@mui/material";
+import { Box, Skeleton, Stack, Typography } from "@mui/material";
 import {
   CartesianGrid,
   Line,
@@ -12,6 +11,8 @@ import {
 import useSWR from "swr";
 import { useTranslation } from "react-i18next";
 import { getCnnFearAndGreedHistory, type MarketSentimentRow } from "../../../api/marketSentimentApi";
+import MarketDataStatus from "../../../components/MarketDataStatus";
+import { deriveMarketResourceState } from "../../../utils/marketResourceState";
 import { normalizeLanguage } from "../../../i18n";
 import { primitiveTokens, semanticTokens } from "../../../theme";
 
@@ -153,7 +154,7 @@ function LoadingCard({ title, source, loadingText }: { title: string; source: st
 
 export default function CnnFearGreedBox() {
   const { t, i18n } = useTranslation();
-  const { data, error, isLoading, mutate } = useSWR<MarketSentimentRow[]>(SENTIMENT_KEY, getCnnFearAndGreedHistory, {
+  const { data, error, isLoading, isValidating, mutate } = useSWR<MarketSentimentRow[]>(SENTIMENT_KEY, getCnnFearAndGreedHistory, {
     refreshInterval: CNN_SENTIMENT_REFRESH_INTERVAL_MS,
     dedupingInterval: 60 * 1000,
     revalidateOnFocus: false,
@@ -161,26 +162,23 @@ export default function CnnFearGreedBox() {
   const title = t("home.cnnSentiment.title");
   const source = t("home.cnnSentiment.source");
 
+  const updateError = error ? (
+    <MarketDataStatus
+      state={deriveMarketResourceState({ enabled: true, hasData: Boolean(data?.length), resolved: true, isValidating, error })}
+      retry={() => void mutate()}
+      compact
+    />
+  ) : null;
+
   if (isLoading && data === undefined) {
     return <LoadingCard title={title} source={source} loadingText={t("home.cnnSentiment.loading")} />;
   }
 
-  if (error && data === undefined) {
+  if (error && !data?.length) {
     return (
       <CardShell ariaLabel={title}>
         <CardHeading title={title} source={source} />
-        <Stack role="alert" spacing={1} sx={{ mt: 1.5 }}>
-          <Typography variant="caption" sx={{ color: semanticTokens.analysis.textMuted }}>{t("home.cnnSentiment.error")}</Typography>
-          <Button
-            type="button"
-            size="small"
-            startIcon={<RefreshIcon aria-hidden="true" />}
-            onClick={() => void mutate()}
-            sx={{ alignSelf: "flex-start", color: semanticTokens.analysis.focus, minHeight: 36, "&:focus-visible": { outline: `3px solid ${semanticTokens.analysis.focus}`, outlineOffset: 2 } }}
-          >
-            {t("home.cnnSentiment.retry")}
-          </Button>
-        </Stack>
+        {updateError}
       </CardShell>
     );
   }
@@ -328,21 +326,7 @@ export default function CnnFearGreedBox() {
         )}
       </Box>
       </Box>
-      {error ? (
-        <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} sx={{ mt: 0.5 }}>
-          <Typography role="status" variant="caption" sx={{ color: semanticTokens.analysis.textMuted, fontSize: 10 }}>
-            {t("home.cnnSentiment.refreshingError")}
-          </Typography>
-          <Button
-            type="button"
-            size="small"
-            onClick={() => void mutate()}
-            sx={{ minWidth: 0, minHeight: 28, px: 0.75, color: semanticTokens.analysis.focus, fontSize: 10, "&:focus-visible": { outline: `3px solid ${semanticTokens.analysis.focus}`, outlineOffset: 2 } }}
-          >
-            {t("home.cnnSentiment.retry")}
-          </Button>
-        </Stack>
-      ) : null}
+      {updateError}
     </CardShell>
   );
 }

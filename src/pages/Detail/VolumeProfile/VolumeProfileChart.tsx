@@ -376,8 +376,8 @@ const profileMetrics = useMemo(() => {
         anchorEl={settingsAnchorEl}
         open={Boolean(settingsAnchorEl)}
         onClose={() => setSettingsAnchorEl(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "right" }}
-        transformOrigin={{ vertical: "bottom", horizontal: "right" }}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
         slotProps={{
           paper: {
             sx: {

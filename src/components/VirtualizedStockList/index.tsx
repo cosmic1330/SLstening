@@ -32,12 +32,8 @@ export default function VirtualizedStockList({
   const listRef = useRef<List<StockGridRowData>>(null);
   const { ref: headerRef, height: headerHeight } = useElementHeight<HTMLDivElement>();
   const isSm = useMediaQuery(theme.breakpoints.up("sm"));
-  const isMd = useMediaQuery(theme.breakpoints.up("md"));
-  const columns = useMemo(() => {
-    if (isMd) return 3;
-    if (isSm) return 2;
-    return 1;
-  }, [isMd, isSm]);
+  const isLg = useMediaQuery(theme.breakpoints.up("lg"));
+  const columns = isLg ? 3 : isSm ? 2 : 1;
 
   const rowCount = Math.ceil(stocks.length / columns);
   const itemCount = header ? rowCount + 1 : rowCount;

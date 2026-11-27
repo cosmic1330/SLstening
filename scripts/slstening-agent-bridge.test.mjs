@@ -127,6 +127,43 @@ test("stdio bridge forwards initialize and cancels an in-flight request", async 
   await new Promise((resolve) => server.close(resolve));
 });
 
+test("each initialized bridge has its own identity and reports its disconnect", async (t) => {
+  const requests = [];
+  const server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => { body += chunk; });
+    request.on("end", () => {
+      const payload = JSON.parse(body);
+      requests.push({ path: request.url, clientId: request.headers["x-slistening-client-id"], payload });
+      response.end(JSON.stringify(request.url === "/mcp/presence" ? null : { jsonrpc: "2.0", id: payload.id, result: {} }));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const directory = await mkdtemp(join(tmpdir(), "slstening-bridge-presence-"));
+  const discovery = join(directory, "slstening-agent.json");
+  await writeFile(discovery, JSON.stringify({
+    endpoint: `http://127.0.0.1:${server.address().port}/mcp`,
+    token: "test-token-test-token-test-token-test-token",
+  }));
+  if (process.platform !== "win32") await chmod(discovery, 0o600);
+
+  const names = ["Codex", "Claude"];
+  const results = await Promise.all(names.map((name) => runBridge(discovery, [
+    { jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name } } },
+    { jsonrpc: "2.0", id: 2, method: "tools/list" },
+  ])));
+  assert.deepEqual(results.map((responses) => responses.length), [2, 2]);
+  const identities = names.map((name) => requests.find(({ payload }) => payload.params?.clientInfo?.name === name)?.clientId);
+  assert.equal(new Set(identities).size, 2);
+  for (const clientId of identities) {
+    assert.match(clientId, /^[a-f0-9-]{36}$/);
+    const reports = requests.filter((request) => request.clientId === clientId);
+    assert.ok(reports.some(({ path, payload }) => path === "/mcp" && payload.method === "tools/list"));
+    assert.deepEqual(reports.at(-1), { path: "/mcp/presence", clientId, payload: { disconnect: true } });
+  }
+});
+
 test("stdio bridge normalizes a failed app connection", async () => {
   const server = createServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));

@@ -1,5 +1,4 @@
-import RefreshIcon from "@mui/icons-material/Refresh";
-import { Box, Button, Skeleton, Stack, Typography } from "@mui/material";
+import { Box, Skeleton, Stack, Typography } from "@mui/material";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
@@ -8,6 +7,8 @@ import {
   type StockMarketImpact,
   type TwdTrend,
 } from "../../../api/marketSentimentApi";
+import MarketDataStatus from "../../../components/MarketDataStatus";
+import { deriveMarketResourceState } from "../../../utils/marketResourceState";
 import { normalizeLanguage } from "../../../i18n";
 import { primitiveTokens, semanticTokens } from "../../../theme";
 
@@ -21,7 +22,7 @@ const impactColor = (impact: StockMarketImpact) => impact === "bullish"
 
 export default function TwdExchangeRateBox() {
   const { t, i18n } = useTranslation();
-  const { data, error, isLoading, mutate } = useSWR("market-sentiment/usd-twd-exchange-rate", getUsdTwdExchangeRateHistory, {
+  const { data, error, isLoading, isValidating, mutate } = useSWR("market-sentiment/usd-twd-exchange-rate", getUsdTwdExchangeRateHistory, {
     refreshInterval: EXCHANGE_RATE_REFRESH_INTERVAL_MS,
     dedupingInterval: 60 * 1000,
     revalidateOnFocus: false,
@@ -32,6 +33,20 @@ export default function TwdExchangeRateBox() {
   const percent = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
   const latest = data?.[data.length - 1] ?? null;
   const oldest = data?.[0] ?? null;
+  const observedAtParts = latest?.observedAt
+    ? Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Taipei",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(latest.observedAt)).map(({ type, value }) => [type, value]))
+    : null;
+  const asOfDateTime = observedAtParts
+    ? `${observedAtParts.year}/${observedAtParts.month}/${observedAtParts.day} ${observedAtParts.hour}:${observedAtParts.minute}`
+    : `${latest?.date.replace(/-/g, "/")} 16:00`;
   const change = latest && oldest && latest !== oldest ? latest.rate - oldest.rate : null;
   const hasStoredFourteenDayAnalysis = data?.length === 14 && latest?.trendWindowDays === 14;
   const changePercent = hasStoredFourteenDayAnalysis && latest.fourteenDayChangePercent !== null
@@ -40,17 +55,13 @@ export default function TwdExchangeRateBox() {
     ? latest.trend : change === null ? null : change > 0 ? "twd_depreciating" : change < 0 ? "twd_appreciating" : "twd_flat";
   const marketImpact: StockMarketImpact | null = hasStoredFourteenDayAnalysis && latest.stockMarketImpact
     ? latest.stockMarketImpact : change === null ? null : change > 0 ? "bearish" : change < 0 ? "bullish" : "neutral";
-  const retry = (
-    <Button
-      type="button"
-      size="small"
-      startIcon={<RefreshIcon aria-hidden="true" />}
-      onClick={() => void mutate()}
-      sx={{ alignSelf: "flex-start", minHeight: 36, color: semanticTokens.analysis.focus, "&:focus-visible": { outline: `3px solid ${semanticTokens.analysis.focus}`, outlineOffset: 2 } }}
-    >
-      {t("home.cnnSentiment.retry")}
-    </Button>
-  );
+  const updateError = error ? (
+    <MarketDataStatus
+      state={deriveMarketResourceState({ enabled: true, hasData: Boolean(latest), resolved: true, isValidating, error })}
+      retry={() => void mutate()}
+      compact
+    />
+  ) : null;
 
   return (
     <Box component="section" aria-label={title} sx={{
@@ -67,11 +78,8 @@ export default function TwdExchangeRateBox() {
           <Skeleton variant="rounded" width="38%" height={30} sx={{ bgcolor: "rgba(255,255,255,0.12)" }} />
           <Typography variant="caption" sx={{ color: semanticTokens.analysis.textMuted }}>{t("home.exchangeRate.loading")}</Typography>
         </Stack>
-      ) : error && !data ? (
-        <Stack role="alert" spacing={1} sx={{ mt: 1.5 }}>
-          <Typography variant="caption" sx={{ color: semanticTokens.analysis.textMuted }}>{t("home.exchangeRate.error")}</Typography>
-          {retry}
-        </Stack>
+      ) : error && !latest ? (
+        updateError
       ) : !data || !latest ? (
         <Typography role="status" variant="caption" sx={{ display: "block", mt: 2, color: semanticTokens.analysis.textMuted }}>{t("home.exchangeRate.empty")}</Typography>
       ) : (
@@ -97,7 +105,7 @@ export default function TwdExchangeRateBox() {
               </Typography>
             </>}
             <Typography variant="caption" sx={{ display: "block", mt: 0.8, color: semanticTokens.analysis.textMuted, fontSize: 10 }}>
-              {t("home.exchangeRate.asOf", { date: latest.date })}
+              {t("home.exchangeRate.asOf", { dateTime: asOfDateTime })}
             </Typography>
           </Box>
           <Box data-testid="exchange-rate-trend" sx={{ minWidth: 0 }}>
@@ -120,7 +128,7 @@ export default function TwdExchangeRateBox() {
           </Box>
         </Box>
       )}
-      {error && data && <Stack sx={{ mt: 1 }}><Typography role="status" variant="caption" sx={{ color: semanticTokens.analysis.textMuted }}>{t("home.exchangeRate.refreshingError")}</Typography>{retry}</Stack>}
+      {latest && updateError}
     </Box>
   );
 }

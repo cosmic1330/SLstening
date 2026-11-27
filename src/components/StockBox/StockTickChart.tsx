@@ -3,17 +3,23 @@ import React, { useMemo } from "react";
 import {
   Area,
   AreaChart,
+  CartesianGrid,
   ReferenceLine,
   ResponsiveContainer,
   YAxis,
 } from "recharts";
 import { TickDealsType } from "../../types";
 import { semanticTokens } from "../../theme";
+import { compactPriceScale } from "../CommonChart/compactPriceScale";
 
 const StockTickChart = React.memo(function StockTickChart({
   tickDeals,
+  height = 64,
+  showPriceScale = false,
 }: {
   tickDeals: TickDealsType;
+  height?: number;
+  showPriceScale?: boolean;
 }) {
   const data = useMemo(() => {
     const baseCount = 271; // 09:00 to 13:30 inclusive = 271 minutes
@@ -64,7 +70,7 @@ const StockTickChart = React.memo(function StockTickChart({
   const gradientId = `gradient-${tickDeals.id}`;
 
   return (
-    <Box height={64} sx={{ width: "100%", opacity: 0.8 }}>
+    <Box height={height} sx={{ width: "100%", opacity: 0.8 }}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data}>
           <defs>
@@ -82,8 +88,10 @@ const StockTickChart = React.memo(function StockTickChart({
               const padding = (max - min) * 0.1 || 0.1;
               return [min - padding, max + padding];
             }}
-            hide
+            hide={!showPriceScale}
+            {...(showPriceScale ? compactPriceScale : {})}
           />
+          {showPriceScale && <CartesianGrid vertical={false} stroke={semanticTokens.analysis.dividerSubtle} />}
           {Number.isFinite(tickDeals.previousClose) && (
             <ReferenceLine
               y={tickDeals.previousClose}

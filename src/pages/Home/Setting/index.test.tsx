@@ -86,6 +86,8 @@ const renderSetting = () =>
     </MemoryRouter>,
   );
 
+const selectTab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+
 const openDisclosure = (name: RegExp) => {
   const summary = screen.getByRole("button", { name });
   if (summary.getAttribute("aria-expanded") !== "true") fireEvent.click(summary);
@@ -127,23 +129,36 @@ afterEach(async () => {
 });
 
 describe("Settings page", () => {
-  it("keeps market controls visible and advanced sections collapsed", () => {
+  it("opens general settings and keeps task-specific controls in their own tabs", () => {
     renderSetting();
 
-    expect(screen.getByRole("heading", { name: "Preferences" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Market display" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Application" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Data & diagnostics" }).getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getByRole("button", { name: /Technical indicator settings/ }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "General" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tabpanel", { name: "General" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Language" })).toBeTruthy();
     expect(screen.getByLabelText("Always on top")).toBeTruthy();
+    expect(screen.queryByLabelText("CNN Fear & Greed")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Restore from cloud" })).toBeNull();
+
+    selectTab("Market & charts");
+    expect(screen.getByRole("tabpanel", { name: "Market & charts" })).toBeTruthy();
     expect(screen.getByLabelText("CNN Fear & Greed")).toBeTruthy();
     expect(screen.getByText("Showing 8 of 8")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Live" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "Candlestick" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "Technical indicator settings" }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByLabelText("Always on top")).toBeNull();
+
+    selectTab("Backup & data");
+    expect(screen.getByRole("button", { name: "Restore from cloud" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Update" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Troubleshooting" }).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Open Log Folder" })).toBeNull();
   });
 
   it("persists the selected stock card chart type through the UI store", () => {
     renderSetting();
+    selectTab("Market & charts");
 
     fireEvent.click(screen.getByRole("button", { name: "Candlestick" }));
 
@@ -164,7 +179,7 @@ describe("Settings page", () => {
   it("enables automatic updates by default and persists the user's choice", async () => {
     renderSetting();
 
-    const automaticUpdates = screen.getByLabelText("Automatic updates") as HTMLInputElement;
+    const automaticUpdates = screen.getByLabelText("Check for updates at launch") as HTMLInputElement;
     await waitFor(() => expect(automaticUpdates.disabled).toBe(false));
     expect(automaticUpdates.checked).toBe(true);
 
@@ -177,6 +192,7 @@ describe("Settings page", () => {
   it("falls back to all eight market modules when stored visibility is malformed", () => {
     localStorage.setItem("slitenting-market-info-visibility", "{not-json");
     renderSetting();
+    selectTab("Market & charts");
 
     [
       "CNN Fear & Greed",
@@ -194,6 +210,7 @@ describe("Settings page", () => {
 
   it("persists market visibility with the eight-key JSON shape", () => {
     renderSetting();
+    selectTab("Market & charts");
 
     fireEvent.click(screen.getByLabelText("NASDAQ"));
 
@@ -204,6 +221,7 @@ describe("Settings page", () => {
 
   it("can hide and restore every market from the top-level controls", () => {
     renderSetting();
+    selectTab("Market & charts");
 
     fireEvent.click(screen.getByRole("button", { name: "Hide all" }));
     expect(screen.getByText("Showing 0 of 8")).toBeTruthy();
@@ -216,6 +234,7 @@ describe("Settings page", () => {
 
   it("edits and resets an indicator without using the obsolete settings key", () => {
     renderSetting();
+    selectTab("Market & charts");
     openDisclosure(/Technical indicator settings/);
 
     const ma5 = screen.getByRole("spinbutton", { name: "Short MA (5)" }) as HTMLInputElement;
@@ -230,7 +249,7 @@ describe("Settings page", () => {
   it("keeps the update action readable while busy", () => {
     mocks.download.disable = true;
     renderSetting();
-    openDisclosure(/Data & diagnostics/);
+    selectTab("Backup & data");
 
     const update = screen.getByRole("button", { name: /Updating/ });
     expect(update.getAttribute("aria-busy")).toBe("true");
@@ -239,7 +258,8 @@ describe("Settings page", () => {
 
   it("opens the local log folder from diagnostics", async () => {
     renderSetting();
-    openDisclosure(/Data & diagnostics/);
+    selectTab("Backup & data");
+    openDisclosure(/Troubleshooting/);
 
     fireEvent.click(screen.getByRole("button", { name: "Open Log Folder" }));
 
@@ -250,7 +270,8 @@ describe("Settings page", () => {
   it("shows a localized safe error when the log folder cannot be opened", async () => {
     mocks.openLogDirectory.mockRejectedValue(new Error("/Users/private/raw-path"));
     renderSetting();
-    openDisclosure(/Data & diagnostics/);
+    selectTab("Backup & data");
+    openDisclosure(/Troubleshooting/);
 
     fireEvent.click(screen.getByRole("button", { name: "Open Log Folder" }));
 
@@ -260,18 +281,18 @@ describe("Settings page", () => {
 
   it("offers automatic cloud upload and an independent restore action", () => {
     renderSetting();
-    openDisclosure(/Data & diagnostics/);
+    selectTab("Backup & data");
 
-    expect(screen.getByLabelText("Automatic cloud upload")).toBeTruthy();
+    expect(screen.getByLabelText("Automatic backup")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Restore from cloud" })).toBeTruthy();
     expect(screen.getByText(/Never backed up/)).toBeTruthy();
-    fireEvent.click(screen.getByLabelText("Automatic cloud upload"));
+    fireEvent.click(screen.getByLabelText("Automatic backup"));
     expect(mocks.stockState.setCloudBackupEnabled).toHaveBeenCalledWith(true);
   });
 
   it("confirms restore before calling the store once and closes after success", async () => {
     renderSetting();
-    openDisclosure(/Data & diagnostics/);
+    selectTab("Backup & data");
 
     fireEvent.click(screen.getByRole("button", { name: "Restore from cloud" }));
     expect(screen.getByRole("dialog")).toBeTruthy();
@@ -291,7 +312,7 @@ describe("Settings page", () => {
     const pendingRestore = new Promise<"restored">((resolve) => { resolveRestore = resolve; });
     mocks.stockState.restoreCloudBackup.mockImplementationOnce(() => pendingRestore);
     renderSetting();
-    openDisclosure(/Data & diagnostics/);
+    selectTab("Backup & data");
 
     fireEvent.click(screen.getByRole("button", { name: "Restore from cloud" }));
     const confirm = screen.getByRole("button", { name: "Restore" });
@@ -306,7 +327,7 @@ describe("Settings page", () => {
   it("shows localized restore not-found and failure feedback without raw errors", async () => {
     mocks.stockState.restoreCloudBackup.mockResolvedValueOnce("not_found");
     renderSetting();
-    openDisclosure(/Data & diagnostics/);
+    selectTab("Backup & data");
     fireEvent.click(screen.getByRole("button", { name: "Restore from cloud" }));
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("No cloud backup"));
@@ -322,17 +343,20 @@ describe("Settings page", () => {
     mocks.stockState.stocks = [{ id: "2330", name: "台".repeat(15_000), group: "TW", type: "stock" }];
     mocks.stockState.categories = [{ id: "group-a", name: "A", stockIds: ["2330"] }];
     renderSetting();
-    openDisclosure(/Data & diagnostics/);
+    selectTab("Backup & data");
 
     expect(screen.getByRole("alert").textContent).toContain("45000");
-    expect((screen.getByLabelText("Automatic cloud upload") as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText("Automatic backup") as HTMLInputElement).disabled).toBe(true);
   });
 
   it("shows the signed-in account and starts local sign-out", () => {
     renderSetting();
+    selectTab("Account");
 
     expect(screen.getByRole("heading", { name: "Account" })).toBeTruthy();
     expect(screen.getByText("person@example.com")).toBeTruthy();
+    expect(screen.queryByText("User ID")).toBeNull();
+    openDisclosure(/Account details/);
     expect(screen.getByText("User ID")).toBeTruthy();
     expect(screen.getByText("user-123456789")).toBeTruthy();
 
@@ -344,8 +368,11 @@ describe("Settings page", () => {
   it("falls back safely when the session user has no id", () => {
     mocks.user.session = { user: { email: "person@example.com" } };
     renderSetting();
+    selectTab("Account");
 
     expect(screen.getByText("person@example.com")).toBeTruthy();
+    expect(screen.queryByText("User ID")).toBeNull();
+    openDisclosure(/Account details/);
     expect(screen.getByText("User ID")).toBeTruthy();
     expect(screen.getByText("Unknown account")).toBeTruthy();
   });
@@ -353,6 +380,7 @@ describe("Settings page", () => {
   it("disables the logout action while sign-out is pending", () => {
     mocks.user.isSigningOut = true;
     renderSetting();
+    selectTab("Account");
 
     const logout = screen.getByRole("button", { name: "Signing out…" });
     expect((logout as HTMLButtonElement).disabled).toBe(true);
@@ -362,6 +390,7 @@ describe("Settings page", () => {
   it("shows a safe sign-out error while keeping the account visible", () => {
     mocks.user.signOutError = "Network unavailable";
     renderSetting();
+    selectTab("Account");
 
     expect(screen.getByRole("alert").textContent).toContain("Could not sign out: Network unavailable");
     expect(screen.getByText("person@example.com")).toBeTruthy();
@@ -370,10 +399,10 @@ describe("Settings page", () => {
   it("changes the i18next language from the explicit language options", async () => {
     renderSetting();
 
-    fireEvent.click(screen.getByRole("button", { name: "Traditional Chinese" }));
+    fireEvent.click(screen.getByRole("button", { name: "繁體中文" }));
 
     await waitFor(() => expect(i18n.resolvedLanguage).toBe("zh-TW"));
-    expect(screen.getByRole("heading", { name: "偏好設定" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "設定" })).toBeTruthy();
     expect(localStorage.getItem("i18nextLng")).toBe("zh-TW");
   });
 });

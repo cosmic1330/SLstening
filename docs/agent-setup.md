@@ -4,9 +4,11 @@ SLstening 啟動後會在本機 loopback 建立 MCP HTTP gateway，只有目前�
 
 MCP 是可選整合。若 loopback bind、權限或執行緒建立失敗，App 仍會正常啟動；`agent_get_config` 會回報 `available: false` 與不含敏感資訊的錯誤代碼，bridge 會將請求轉成 `APP_UNAVAILABLE`。Gateway 也會限制同時連線數，避免只連線但不送 HTTP header 的 client 耗盡 App 執行緒。
 
-桌面 App 的底部導覽列提供 MCP 頁面（`/dashboard/mcp`）。頁面會顯示三種狀態：灰色「無法使用」代表 Gateway 尚未建立；黃色「已就緒，等待用戶端」代表 Gateway 可用但最近 60 秒沒有已驗證且成功處理的 MCP 請求；綠色「最近有活動」代表最近 60 秒至少有一個這類請求。這是 request/response 活動指標，不是持久連線或 client 數量；頁面也會顯示最後活動的相對時間。底部導覽列每 5 秒輪詢一次 `agent_get_config`，離開 App 後會清理計時器。
+從桌面 App 的導覽列開啟「AI 連線」（`/dashboard/mcp`），即可查看 AI 助理辦公室。每個角色代表一條已完成初始化的 stdio bridge 連線。畫面有八個工作位，額外連線仍可在活動摘要查看。待命角色坐在休息室，執行工作時走到工作位。點選人物可顯示該助理的結果泡泡，未選取人物時則顯示最近一次結束的工作。離線的角色會走向出口。共用同一條 MCP 連線的對話顯示為同一個角色。頁面只涵蓋 SLstening 工具，不記錄工具參數、結果或對話。
 
-MCP 頁面會依目前執行中的 Gateway 產生 Codex TOML 與一般 stdio MCP JSON，並提供複製按鈕。Codex 設定使用 `node` 加上頁面提供的 bridge 絕對路徑，存入 `~/.codex/config.toml` 的 `[mcp_servers.slistening]`；一般用戶端則使用相同 bridge 路徑。頁面不顯示、不複製 bearer token，也不會自動修改設定檔、重啟用戶端或啟動程序。Gateway 不可用或瀏覽器環境沒有 bridge path 時，複製按鈕會停用。
+Bridge 每 10 秒回報仍在線上，正常結束時會立即移除角色。程式中斷時，最後一次回報後 35 秒會到期。辦公室每秒向 `agent_get_config` 更新一次，其他頁面的導覽列每 5 秒更新。導覽列的「最近有使用」仍表示最近一分鐘內有成功請求。
+
+展開「連接 Codex」可取得複製按鈕和三個設定步驟。展開「查看設定內容」可預覽 TOML。「使用其他 AI 助理」提供 stdio 用戶端的 JSON 設定。「查看工具和權限」列出完整工具。Codex 設定使用 `node` 和 bridge 絕對路徑，存入 `~/.codex/config.toml` 的 `[mcp_servers.slistening]`。其他用戶端使用相同 bridge 路徑。設定內容只包含執行指令與路徑。使用者自行儲存設定並重新啟動用戶端。桌面 App 會在 Gateway 可用且取得 bridge path 後啟用複製按鈕。
 
 Codex 使用 Node.js 18 以上的 `scripts/slstening-agent-bridge.mjs`，bridge 只讀 discovery file，不會取得或轉發 Supabase access token。測試環境可用：
 

@@ -85,51 +85,51 @@ export default function Watchlist() {
     ),
     [active, removeStockFromCategory],
   );
-  const header = useMemo(
-    () => (
-      <WatchlistToolbar
-        activeName={activeName}
-        stockCount={currentStocks.length}
-        canAddStock={hasCategory}
-        query={query}
-        onOpenPicker={() => setPickerOpen(true)}
-        onOpenAdd={() => setAddOpen(true)}
-        onOpenManage={() => setManageOpen(true)}
-        onQueryChange={setQuery}
-        onClearQuery={() => setQuery("")}
-      />
-    ),
-    [activeName, currentStocks.length, query],
-  );
-
   if (!hydrated) return <WatchlistLoadingState />;
 
   return (
     <ThemeProvider theme={analysisTheme}>
       <Box
         sx={{
-          position: "relative",
           height: "100%",
+          display: "flex",
+          flexDirection: "column",
           bgcolor: semanticTokens.analysis.canvas,
           color: semanticTokens.analysis.text,
+          "@media (max-height: 320px)": { overflowY: "auto" },
         }}
       >
-        <Box ref={ref} height="100%">
-          <VirtualizedStockList
-            stocks={filteredStocks}
-            height={height}
-            itemHeight={STOCK_BOX_HEIGHT}
-            header={header}
-            renderItem={renderItem}
-          />
-        </Box>
-        <WatchlistEmptyState
-          empty={!currentStocks.length}
-          noMatches={currentStocks.length > 0 && !filteredStocks.length}
-          hasCategory={hasCategory}
-          onAdd={() => setAddOpen(true)}
-          onCreateCategory={() => setManageOpen(true)}
+        <WatchlistToolbar
+          activeName={activeName}
+          stockCount={currentStocks.length}
+          showAddStock={hasCategory}
+          query={query}
+          onOpenPicker={() => setPickerOpen(true)}
+          onOpenAdd={() => setAddOpen(true)}
+          onOpenManage={() => setManageOpen(true)}
+          onQueryChange={setQuery}
+          onClearQuery={() => setQuery("")}
         />
+        <Box ref={ref} sx={{ flex: 1, minHeight: 0, mt: { xs: 1, sm: 2 }, overflow: "hidden", "@media (max-height: 320px)": { minHeight: 100 } }}>
+          {filteredStocks.length > 0 ? (
+            <VirtualizedStockList
+              stocks={filteredStocks}
+              height={height}
+              itemHeight={STOCK_BOX_HEIGHT}
+              renderItem={renderItem}
+            />
+          ) : (
+            <WatchlistEmptyState
+              empty={!currentStocks.length}
+              noMatches={currentStocks.length > 0}
+              hasCategory={hasCategory}
+              onAdd={() => {
+                if (!hasCategory) setQuery("");
+                setAddOpen(true);
+              }}
+            />
+          )}
+        </Box>
         <AddStockDialog
           open={addOpen}
           activeCategoryId={active?.id ?? ""}

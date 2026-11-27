@@ -34,7 +34,7 @@ const state = (overrides: Partial<MarketResourceState>): MarketResourceState => 
 });
 
 describe("MarketDataStatus", () => {
-  it("keeps concurrent data-quality feedback visible without showing the closed-market label", () => {
+  it("keeps closed-market, refresh failure, and last successful update visible together", () => {
     const retry = vi.fn();
     const parentClick = vi.fn();
     render(
@@ -49,7 +49,6 @@ describe("MarketDataStatus", () => {
           })}
           retry={retry}
           compact
-          overlay
         />
       </div>,
     );
@@ -57,11 +56,10 @@ describe("MarketDataStatus", () => {
     expect(screen.getByRole("status")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("Refreshing…")).toBeTruthy();
-    expect(screen.getByText("Update failed. Showing the last available data.")).toBeTruthy();
-    expect(screen.getByLabelText("Update failed. Showing the last available data.")).toBeTruthy();
-    expect(screen.queryByText("Market closed")).toBeNull();
-    expect(screen.queryByText(/Updated/)).toBeNull();
-    expect(getComputedStyle(screen.getByRole("status")).zIndex).toBe("30");
+    expect(screen.getByText("Temporarily unable to update. Showing the last available data.")).toBeTruthy();
+    expect(screen.getByText("Market closed")).toBeTruthy();
+    expect(screen.queryByText("Delayed market data")).toBeNull();
+    expect(screen.getByText(/Last updated/).getAttribute("datetime")).toBe("2024-01-01T01:02:00.000Z");
 
     expect(screen.getByRole("progressbar", { name: "Loading market data…" })).toBeTruthy();
     const retryButton = screen.getByRole("button", { name: "Retry" });
@@ -71,16 +69,16 @@ describe("MarketDataStatus", () => {
     expect(parentClick).not.toHaveBeenCalled();
   });
 
-  it("renders no UI for a ready, fresh closed-market snapshot", () => {
-    const view = render(<MarketDataStatus state={state({ marketSession: "closed" })} />);
-    expect(view.container.innerHTML).toBe("");
+  it("shows a closed-market snapshot without an error or retry", () => {
+    render(<MarketDataStatus state={state({ marketSession: "closed" })} retry={vi.fn()} />);
+    expect(screen.getByRole("status").textContent).toContain("Market closed");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
-  it("renders no DOM for ready fresh data with an updatedAt value, including overlay mode", () => {
+  it("renders no DOM for ready fresh data with an updatedAt value", () => {
     const view = render(
       <MarketDataStatus
         state={state({ updatedAt: new Date("2024-01-01T01:02:00Z").getTime() })}
-        overlay
       />,
     );
 
@@ -92,8 +90,7 @@ describe("MarketDataStatus", () => {
     expect(screen.getByRole("status").textContent).toContain("No market data is available.");
 
     view.rerender(<MarketDataStatus state={state({ phase: "error", freshness: "unknown", error: new Error("offline") })} retry={vi.fn()} />);
-    expect(screen.getByRole("alert").textContent).toContain("Market data could not be updated.");
-    expect(screen.getByLabelText("Market data could not be updated.")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Market data is temporarily unavailable.");
   });
 
   it("retries an empty resource without propagating the click", () => {
@@ -111,15 +108,20 @@ describe("MarketDataStatus", () => {
     expect(parentClick).not.toHaveBeenCalled();
   });
 
-  it("renders no DOM for a standalone stale overlay", () => {
-    const view = render(
+  it("shows delayed quotes and offers a refresh while the market is open", () => {
+    const retry = vi.fn();
+    render(
       <MarketDataStatus
         state={state({ freshness: "stale", updatedAt: new Date("2024-01-01T01:02:00Z").getTime() })}
-        overlay
+        retry={retry}
       />,
     );
 
-    expect(view.container.innerHTML).toBe("");
+    expect(screen.getByText("Delayed market data")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText(/Last updated/).getAttribute("datetime")).toBe("2024-01-01T01:02:00.000Z");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(retry).toHaveBeenCalledOnce();
   });
 
   it("keeps refreshing visible when its ready data is stale", () => {

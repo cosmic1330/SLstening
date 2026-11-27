@@ -76,6 +76,7 @@ describe("market sentiment API", () => {
     state.limit.mockResolvedValue({ data: [
       {
         data_date: "2026-11-20",
+        observed_at: "2026-11-20T08:00:00Z",
         score: "32.936000",
         rating: "台股偏利空",
         indicators: {
@@ -91,7 +92,7 @@ describe("market sentiment API", () => {
           sector_note: "出口股可能有匯兌收益。",
         },
       },
-      { data_date: "2026-11-19", score: 32.942, rating: null, indicators: null, raw_data: null },
+      { data_date: "2026-11-19", observed_at: "2026-11-19T08:00:00Z", score: 32.942, rating: null, indicators: null, raw_data: null },
       { data_date: "2026-11-18", score: null },
       { data_date: "2026-02-30", score: 31.5 },
       { data_date: "bad", score: 31.5 },
@@ -104,18 +105,18 @@ describe("market sentiment API", () => {
 
     await expect(getUsdTwdExchangeRateHistory()).resolves.toEqual([
       {
-        date: "2026-11-19", rate: 32.942, rating: null, trend: null, trendLabel: null,
+        date: "2026-11-19", observedAt: "2026-11-19T08:00:00Z", rate: 32.942, rating: null, trend: null, trendLabel: null,
         stockMarketImpact: null, stockMarketImpactLabel: null, trendWindowDays: null, fourteenDayChangePercent: null,
         stockMarketImpactDetail: null, sectorNote: null,
       },
       {
-        date: "2026-11-20", rate: 32.936, rating: "台股偏利空", trend: "twd_depreciating", trendLabel: "台幣貶值",
+        date: "2026-11-20", observedAt: "2026-11-20T08:00:00Z", rate: 32.936, rating: "台股偏利空", trend: "twd_depreciating", trendLabel: "台幣貶值",
         stockMarketImpact: "bearish", stockMarketImpactLabel: "台股偏利空", trendWindowDays: 14, fourteenDayChangePercent: 0.4146,
         stockMarketImpactDetail: "台幣貶值常伴隨外資賣超並匯出。", sectorNote: "出口股可能有匯兌收益。",
       },
     ]);
     expect(state.from).toHaveBeenLastCalledWith("market_sentiment");
-    expect(state.select).toHaveBeenLastCalledWith("data_date,score,rating,indicators,raw_data");
+    expect(state.select).toHaveBeenLastCalledWith("data_date,observed_at,score,rating,indicators,raw_data");
     expect(state.eq).toHaveBeenLastCalledWith("source", "twd_usd_exchange_rate");
     expect(state.order).toHaveBeenLastCalledWith("data_date", { ascending: false });
     expect(state.limit).toHaveBeenLastCalledWith(14);

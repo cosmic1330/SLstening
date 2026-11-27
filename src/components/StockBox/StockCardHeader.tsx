@@ -1,5 +1,7 @@
-import { Box, Stack, Typography } from "@mui/material";
-import { ReactNode } from "react";
+import { alpha, Box, Stack, Typography } from "@mui/material";
+import { type ReactNode, useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { normalizeLanguage } from "../../i18n";
 import { stockBoxTokens } from "./constants";
 
 interface StockCardHeaderProps {
@@ -8,31 +10,43 @@ interface StockCardHeaderProps {
   name: string;
   lastPrice: number | null;
   percent: number | null;
-  priceColor: string;
   priceUnit: string;
   actions: ReactNode;
 }
 
-export default function StockCardHeader({ id, type, name, lastPrice, percent, priceColor, priceUnit, actions }: StockCardHeaderProps) {
+export default function StockCardHeader({ id, type, name, lastPrice, percent, priceUnit, actions }: StockCardHeaderProps) {
+  const { i18n } = useTranslation();
+  const locale = normalizeLanguage(i18n.resolvedLanguage);
+  const format = useMemo(() => ({
+    price: new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }),
+    change: new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero" }),
+  }), [locale]);
+  const priceColor = (percent ?? 0) > 0 ? stockBoxTokens.up : (percent ?? 0) < 0 ? stockBoxTokens.down : stockBoxTokens.neutral;
+
   return (
-    <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={0.75} mb={1}>
-      <Box sx={{ minWidth: 0, flex: 1, pr: 1 }}>
-        <Typography noWrap sx={{ color: stockBoxTokens.textMuted, fontSize: "11px", fontWeight: 700, letterSpacing: "0.02em", lineHeight: 1, mb: 0.5 }}>
-          {id} · {type}
+    <Stack component="header" spacing={2} sx={{ flexShrink: 0, mb: 3 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography component="h2" noWrap title={name} sx={{ color: stockBoxTokens.text, fontSize: "1.0625rem", fontWeight: 750, lineHeight: 1.3 }}>
+            {name}
+          </Typography>
+          <Typography component="p" noWrap sx={{ color: stockBoxTokens.textMuted, fontSize: "0.75rem", fontVariantNumeric: "tabular-nums" }}>
+            {id} · {type}
+          </Typography>
+        </Box>
+        <Box sx={{ flexShrink: 0, pointerEvents: "auto" }}>{actions}</Box>
+      </Stack>
+      <Stack direction="row" alignItems="baseline" flexWrap="wrap" columnGap={2.5} rowGap={1}>
+        <Typography sx={{ color: stockBoxTokens.text, fontSize: "1.875rem", fontWeight: 700, letterSpacing: "-0.025em", fontVariantNumeric: "tabular-nums", lineHeight: 1.05 }}>
+          {lastPrice === null ? "—" : format.price.format(lastPrice)}
+          {lastPrice !== null && <Box component="span" sx={{ ml: 1, color: stockBoxTokens.textMuted, fontSize: "0.75rem" }}>{priceUnit}</Box>}
         </Typography>
-        <Typography noWrap sx={{ fontWeight: 800, fontSize: { xs: "15px", sm: "18px" }, color: stockBoxTokens.text, lineHeight: 1 }}>
-          {name}
-        </Typography>
-      </Box>
-      <Box sx={{ textAlign: "right", flexShrink: 0 }}>
-        <Typography sx={{ fontWeight: 800, fontSize: { xs: "20px", sm: "24px" }, fontVariantNumeric: "tabular-nums", color: priceColor, lineHeight: 1 }}>
-          {lastPrice ?? "—"}{lastPrice !== null ? <Box component="span" sx={{ ml: 0.35, fontSize: { xs: "11px", sm: "12px" }, fontWeight: 700 }}>{priceUnit}</Box> : null}
-        </Typography>
-        <Typography sx={{ fontWeight: 700, fontSize: { xs: "12px", sm: "13px" }, fontVariantNumeric: "tabular-nums", color: priceColor }}>
-          {percent === null ? "—" : `${percent > 0 ? "+" : ""}${percent}%`}
-        </Typography>
-      </Box>
-      <Box sx={{ minWidth: 44, flexShrink: 0, pointerEvents: "auto" }}>{actions}</Box>
+        {percent !== null && (
+          <Typography component="span" sx={{ color: priceColor, bgcolor: alpha(priceColor, 0.12), px: 1.5, py: 0.75, borderRadius: "6px", fontSize: "0.8125rem", lineHeight: 1.15, fontWeight: 750, fontVariantNumeric: "tabular-nums" }}>
+            {format.change.format(percent / 100)}
+          </Typography>
+        )}
+      </Stack>
     </Stack>
   );
 }

@@ -1,7 +1,8 @@
-import { Stack, Tooltip, Typography } from "@mui/material";
+import { Tooltip } from "@mui/material";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import MetricTooltipTrigger from "./MetricTooltipTrigger";
+import StockMetricValue from "./StockMetricValue";
 import { semanticTokens } from "../../../theme";
 import { WATCHLIST_RADIUS } from "../constants";
 
@@ -30,37 +31,13 @@ export default function VolumeRatio({
   const section = useMemo(() => {
     return sections.find((s) => ratio >= s.min && ratio < s.max) || sections[2];
   }, [ratio]);
+  const status = t("stock.volumeRatioStatus." + section.labelKey);
+  const description = t("stock.volumeRatio") + " · " + status;
 
   return (
-    <Tooltip title={`${t("stock.volumeRatio")}: ${ratio}`} arrow enterTouchDelay={0} slotProps={{ tooltip: { sx: { borderRadius: WATCHLIST_RADIUS } } }}>
-      <MetricTooltipTrigger ariaLabel={`${t("stock.volumeRatio")}: ${ratio}`}>
-      <Stack
-        direction="column"
-        spacing={0}
-        alignItems="center"
-        sx={{ width: "100%" }}
-      >
-        <Typography
-          sx={{
-            fontSize: "11px",
-            fontWeight: 700,
-            color: semanticTokens.analysis.textMuted,
-            textTransform: "uppercase",
-          }}
-        >
-          {t("stock.volumeRatio")}
-        </Typography>
-        <Typography
-          sx={{
-            fontSize: "14px",
-            fontWeight: 800,
-            color: section.color,
-            lineHeight: 1.2,
-          }}
-        >
-          {t(`stock.volumeRatioStatus.${section.labelKey}`)} {ratio}
-        </Typography>
-      </Stack>
+    <Tooltip describeChild title={t("stock.volumeRatioMeaning")} arrow enterTouchDelay={0} slotProps={{ tooltip: { sx: { borderRadius: WATCHLIST_RADIUS } } }}>
+      <MetricTooltipTrigger ariaLabel={description}>
+        <StockMetricValue label={t("stock.volumeRatioShort")} value={status} indicatorColor={section.labelKey === "normal" ? undefined : section.color} />
       </MetricTooltipTrigger>
     </Tooltip>
   );

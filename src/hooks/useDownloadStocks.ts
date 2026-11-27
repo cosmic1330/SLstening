@@ -15,6 +15,7 @@ enum QueryStockType {
 export default function useDownloadStocks() {
   const { update_menu } = useStocksStore();
   const [disable, setDisable] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const queryStocks = useCallback(async (type: QueryStockType) => {
     const data: StockStoreType[] = [];
@@ -60,17 +61,23 @@ export default function useDownloadStocks() {
   const handleDownloadMenu = useCallback(async () => {
     try {
       setDisable(true);
+      setFailed(false);
       const TWSE_data = await queryStocks(QueryStockType.TWSE);
       const OTC_data = await queryStocks(QueryStockType.OTC);
+      if (!TWSE_data.length || !OTC_data.length) {
+        setFailed(true);
+        return;
+      }
       TWSE_data.push(...OTC_data);
       await update_menu(TWSE_data);
       sendNotification({ title: "Menu", body: "Update Success!" });
     } catch (e) {
+      setFailed(true);
       reportHandledError("stock_catalog_update", e, "STOCK_CATALOG_UPDATE_FAILED");
     } finally {
       setDisable(false);
     }
   }, []);
 
-  return { handleDownloadMenu, disable };
+  return { handleDownloadMenu, disable, failed };
 }

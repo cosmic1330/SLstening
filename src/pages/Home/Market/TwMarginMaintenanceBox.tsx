@@ -1,9 +1,10 @@
-import RefreshIcon from "@mui/icons-material/Refresh";
-import { Box, Button, Link, Skeleton, Stack, Typography } from "@mui/material";
+import { Box, Link, Skeleton, Stack, Typography } from "@mui/material";
 import { Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
 import { getTwMarginMaintenanceHistory } from "../../../api/marketSentimentApi";
+import MarketDataStatus from "../../../components/MarketDataStatus";
+import { deriveMarketResourceState } from "../../../utils/marketResourceState";
 import { normalizeLanguage } from "../../../i18n";
 import { primitiveTokens, semanticTokens } from "../../../theme";
 
@@ -16,7 +17,7 @@ const boundaryTicks = boundaries.map(({ percent }) => percent);
 
 export default function TwMarginMaintenanceBox() {
   const { t, i18n } = useTranslation();
-  const { data, error, isLoading, mutate } = useSWR("market-sentiment/finlab-tw-margin-maintenance", getTwMarginMaintenanceHistory, {
+  const { data, error, isLoading, isValidating, mutate } = useSWR("market-sentiment/finlab-tw-margin-maintenance", getTwMarginMaintenanceHistory, {
     refreshInterval: 60 * 60 * 1000,
     dedupingInterval: 60 * 1000,
     revalidateOnFocus: false,
@@ -37,12 +38,13 @@ export default function TwMarginMaintenanceBox() {
   const validPoints = data?.filter((point) => point.percent !== null) ?? [];
   const trend = data ?? [];
   const title = t("home.marginMaintenance.title");
-  const retry = (
-    <Button type="button" size="small" startIcon={<RefreshIcon aria-hidden="true" />} onClick={() => void mutate()}
-      sx={{ alignSelf: "flex-start", minHeight: 36, color: semanticTokens.analysis.focus, "&:focus-visible": { outline: `3px solid ${semanticTokens.analysis.focus}`, outlineOffset: 2 } }}>
-      {t("home.cnnSentiment.retry")}
-    </Button>
-  );
+  const updateError = error ? (
+    <MarketDataStatus
+      state={deriveMarketResourceState({ enabled: true, hasData: Boolean(latest), resolved: true, isValidating, error })}
+      retry={() => void mutate()}
+      compact
+    />
+  ) : null;
 
   return (
     <Box component="section" aria-label={title} sx={{
@@ -60,11 +62,8 @@ export default function TwMarginMaintenanceBox() {
           <Skeleton animation={false} variant="rounded" width="38%" height={30} />
           <Typography variant="caption">{t("home.marginMaintenance.loading")}</Typography>
         </Stack>
-      ) : error && !data ? (
-        <Stack role="alert" spacing={1} sx={{ mt: 1.5 }}>
-          <Typography variant="caption">{t("home.marginMaintenance.error")}</Typography>
-          {retry}
-        </Stack>
+      ) : error && !latest ? (
+        updateError
       ) : !latest ? (
         <Typography role="status" variant="caption" sx={{ display: "block", mt: 2 }}>{t("home.marginMaintenance.empty")}</Typography>
       ) : (
@@ -115,7 +114,7 @@ export default function TwMarginMaintenanceBox() {
           </Box>
         </Box>
       )}
-      {error && data && <Stack sx={{ mt: 1 }}><Typography role="status" variant="caption" sx={{ color: semanticTokens.analysis.textMuted }}>{t("home.cnnSentiment.refreshingError")}</Typography>{retry}</Stack>}
+      {latest && updateError}
     </Box>
   );
 }

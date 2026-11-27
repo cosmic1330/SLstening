@@ -43,12 +43,12 @@ export default function GoogleOauthButton({
   return (
     <Button
       fullWidth
-      variant="contained"
-      color="success"
+      variant="outlined"
+      startIcon={<GoogleIcon />}
       onClick={handleLogin}
       disabled={loading}
+      sx={{ minHeight: 44, textTransform: "none", fontWeight: 700 }}
     >
-      <GoogleIcon style={{ marginRight: 8 }} />
       {loading ? t("Pages.Login.googleSigningIn") : t("Pages.Login.googleSignIn")}
     </Button>
   );

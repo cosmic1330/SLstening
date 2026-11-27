@@ -1,5 +1,4 @@
 import AnalyticsIcon from "@mui/icons-material/Analytics";
-import DashboardIcon from "@mui/icons-material/Dashboard";
 import SpeedIcon from "@mui/icons-material/Speed";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import { Box, Container, Grid, Stack, Typography } from "@mui/material";
@@ -15,6 +14,13 @@ import CnnFearGreedBox from "./CnnFearGreedBox";
 import MarketAnalysisBox from "./MarketAnalysisBox";
 import TwMarginMaintenanceBox from "./TwMarginMaintenanceBox";
 import TwdExchangeRateBox from "./TwdExchangeRateBox";
+
+const sectionTitleSx = {
+  mb: 3,
+  fontSize: "0.875rem",
+  fontWeight: 750,
+  color: semanticTokens.analysis.textMuted,
+};
 
 export default function Market() {
   const { t } = useTranslation();
@@ -87,73 +93,54 @@ export default function Market() {
           overflowY: "auto",
           bgcolor: semanticTokens.analysis.canvas,
           color: semanticTokens.analysis.text,
+          colorScheme: "dark",
         }}
       >
-        <Container maxWidth="xl" sx={{ py: 2, pb: 12 }}>
-          <Stack direction="row" spacing={1} alignItems="center" mb={2}>
-            <DashboardIcon color="primary" />
-            <Typography fontWeight={900}>{t("home.marketOverview")}</Typography>
-          </Stack>
-          <Box sx={{ mt: 1.5, width: "100%" }}>
-            <MarketAnalysisBox />
-          </Box>
-          <Box sx={{ mt: 1.5, display: "flex", width: "100%" }}>
-            <CnnFearGreedBox />
-          </Box>
-          <Box sx={{ mt: 1.5, width: "100%" }}>
-            <TwMarginMaintenanceBox />
-          </Box>
-          <Box sx={{ mt: 1.5, width: "100%" }}>
-            <TwdExchangeRateBox />
-          </Box>
-          <Grid container spacing={1.5}>
-            {indices.map((index) => (
-              <Grid key={index.id} size={{ xs: 12, sm: 6, md: 3 }}>
-                <MarketIndexBox {...index} />
-              </Grid>
-            ))}
-          </Grid>
-
-          {links.length > 0 && (
-            <Box
-              component="section"
-              aria-labelledby="market-macro-title"
-              sx={{
-                mt: 3,
-                p: 2,
-                border: `1px solid ${semanticTokens.analysis.borderSubtle}`,
-                borderRadius: 2,
-                bgcolor: semanticTokens.analysis.surfaceSubtle,
-              }}
-            >
-              <Stack direction="row" spacing={1} alignItems="center">
-                <AnalyticsIcon
-                  aria-hidden="true"
-                  sx={{ color: semanticTokens.analysis.focus, fontSize: 20 }}
-                />
-                <Typography
-                  id="market-macro-title"
-                  component="h2"
-                  variant="caption"
-                  fontWeight={800}
-                  sx={{ color: semanticTokens.analysis.text }}
-                >
-                  {t("home.macro")}
+        <Container maxWidth="xl" disableGutters sx={{ px: { xs: 3, sm: 5, lg: 7 }, pt: { xs: 4, sm: 5, lg: 6 }, pb: 7 }}>
+          <Typography component="h1" sx={{ mb: 5, fontSize: { xs: "1.3rem", sm: "1.65rem" }, fontWeight: 750, lineHeight: 1.2, letterSpacing: "-0.025em" }}>
+            {t("home.marketOverview")}
+          </Typography>
+          <Stack spacing={6}>
+            {indices.length > 0 && (
+              <Box component="section" aria-labelledby="market-indices-title">
+                <Typography id="market-indices-title" component="h2" sx={sectionTitleSx}>
+                  {t("home.marketIndices")}
                 </Typography>
-              </Stack>
-              <Grid container spacing={1.5} sx={{ mt: 1 }}>
-                {links.map((link) => (
-                  <Grid
-                    key={link.title}
-                    size={{ xs: 12, sm: 4, md: 4 }}
-                    sx={{ minWidth: 0, display: "flex" }}
-                  >
-                    <MarketLinkBox {...link} />
-                  </Grid>
-                ))}
+                <Grid container spacing={4}>
+                  {indices.map((index) => (
+                    <Grid key={index.id} size={{ xs: 12, sm: 6, lg: 4, xl: "grow" }} sx={{ minWidth: 0, flexGrow: { lg: 1 } }}>
+                      <MarketIndexBox {...index} />
+                    </Grid>
+                  ))}
+                </Grid>
+              </Box>
+            )}
+            <Box component="section" aria-labelledby="market-indicators-title">
+              <Typography id="market-indicators-title" component="h2" sx={sectionTitleSx}>
+                {t("home.marketIndicators")}
+              </Typography>
+              <Grid container spacing={3} sx={{ "& > .MuiGrid-root": { minWidth: 0, display: "flex" } }}>
+                <Grid size={{ xs: 12, md: 6 }}><MarketAnalysisBox /></Grid>
+                <Grid size={{ xs: 12, md: 6 }}><CnnFearGreedBox /></Grid>
+                <Grid size={{ xs: 12, md: 6 }}><TwMarginMaintenanceBox /></Grid>
+                <Grid size={{ xs: 12, md: 6 }}><TwdExchangeRateBox /></Grid>
               </Grid>
             </Box>
-          )}
+            {links.length > 0 && (
+              <Box component="section" aria-labelledby="market-macro-title">
+                <Typography id="market-macro-title" component="h2" sx={sectionTitleSx}>
+                  {t("home.macro")}
+                </Typography>
+                <Grid container spacing={3}>
+                  {links.map((link) => (
+                    <Grid key={link.title} size={{ xs: 12, sm: 4 }} sx={{ minWidth: 0, display: "flex" }}>
+                      <MarketLinkBox {...link} />
+                    </Grid>
+                  ))}
+                </Grid>
+              </Box>
+            )}
+          </Stack>
         </Container>
       </Box>
     </ThemeProvider>

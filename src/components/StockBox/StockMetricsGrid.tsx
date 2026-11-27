@@ -1,18 +1,20 @@
-import { Box, Grid, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { semanticTokens } from "../../theme";
 import { TaType, TickDealsType } from "../../types";
 import { hasSamples, hasVolumeBaseline } from "../../utils/marketMetrics";
-import { WATCHLIST_RADIUS } from "./constants";
 import AvgPrice from "./Items/AvgPrice";
 import Ma10 from "./Items/Ma10";
 import Ma20 from "./Items/Ma20";
 import Ma5 from "./Items/Ma5";
 import VolumeRatio from "./Items/VolumeRatio";
+import StockMetricValue from "./Items/StockMetricValue";
 
-const MetricSurface = ({ children }: { children: React.ReactNode }) => (
-  <Box sx={{ minWidth: 0, minHeight: 44, p: "0 6px", borderRadius: WATCHLIST_RADIUS, bgcolor: semanticTokens.analysis.inset, border: `1px solid ${semanticTokens.analysis.borderSubtle}`, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", transition: "background-color 160ms ease, border-color 160ms ease", "&:hover": { bgcolor: semanticTokens.analysis.chartInset, borderColor: semanticTokens.analysis.border }, "@media (prefers-reduced-motion: reduce)": { transition: "none" } }}>
-    {children}
+const movingAverages = [[5, Ma5], [10, Ma10], [20, Ma20]] as const;
+
+const UnavailableMetric = ({ label }: { label: string }) => (
+  <Box sx={{ display: "flex", alignItems: "center", px: 1 }}>
+    <StockMetricValue label={label} value="—" />
   </Box>
 );
 
@@ -43,24 +45,37 @@ interface StockMetricsGridProps {
 
 export default function StockMetricsGrid({ chartType, deals, tickDeals, lastPrice, maData, volumeInfo }: StockMetricsGridProps) {
   const { t } = useTranslation();
-  if (chartType === "mak") {
-    return (
-      <Grid container spacing={1} sx={{ minWidth: 0 }}>
-        {(!hasSamples(deals, 20) || !hasVolumeBaseline(deals)) ? (
-          <Grid size={{ xs: 12 }}><Typography variant="caption" sx={{ fontSize: "12px", color: "text.secondary" }}>{t("marketData.insufficient")}</Typography></Grid>
-        ) : null}
-        <Grid size={{ xs: 4 }} sx={{ minWidth: 0 }}><MetricSurface>{hasSamples(deals, 5) ? <Ma5 lastPrice={lastPrice} {...maData} /> : <Typography variant="caption">MA5 · —</Typography>}</MetricSurface></Grid>
-        <Grid size={{ xs: 4 }} sx={{ minWidth: 0 }}><MetricSurface>{hasSamples(deals, 10) ? <Ma10 lastPrice={lastPrice} {...maData} /> : <Typography variant="caption">MA10 · —</Typography>}</MetricSurface></Grid>
-        <Grid size={{ xs: 4 }} sx={{ minWidth: 0 }}><MetricSurface>{hasSamples(deals, 20) ? <Ma20 lastPrice={lastPrice} {...maData} /> : <Typography variant="caption">MA20 · —</Typography>}</MetricSurface></Grid>
-        <Grid size={{ xs: 12 }} sx={{ minWidth: 0 }}><MetricSurface>{hasVolumeBaseline(deals) ? <VolumeRatio {...volumeInfo} /> : <Typography variant="caption">Vol · —</Typography>}</MetricSurface></Grid>
-      </Grid>
-    );
-  }
+  const daily = chartType === "mak";
+  const hasVolume = daily && hasVolumeBaseline(deals);
   return (
-    <Grid container spacing={1} sx={{ minWidth: 0 }}>
-      <Grid size={{ xs: 12 }} sx={{ minWidth: 0 }}>
-        <MetricSurface><AvgPrice lastPrice={lastPrice} tickDeals={tickDeals} /></MetricSurface>
-      </Grid>
-    </Grid>
+    <Box component="footer" sx={{
+      position: "relative",
+      zIndex: 2,
+      flexShrink: 0,
+      px: { xs: 2.5, sm: 3.5 },
+      py: 1.5,
+      borderTop: "1px solid " + semanticTokens.analysis.dividerSubtle,
+      bgcolor: semanticTokens.analysis.panelMuted,
+      pointerEvents: "none",
+      "& button": { pointerEvents: "auto" },
+    }}>
+      {daily && deals.length > 0 && (!hasSamples(deals, 20) || !hasVolume) && (
+        <Typography variant="caption" color="text.secondary" sx={{ px: 1 }}>{t("marketData.insufficient")}</Typography>
+      )}
+      <Box sx={{ display: "grid", gridTemplateColumns: daily ? "repeat(4, minmax(0, 1fr))" : "minmax(0, 1fr)", alignItems: "stretch", gap: 1 }}>
+        {daily ? (
+          <>
+            {movingAverages.map(([period, Metric]) => hasSamples(deals, period)
+              ? <Metric key={period} lastPrice={lastPrice} {...maData} />
+              : <UnavailableMetric key={period} label={t("stock.ma", { period })} />)}
+            {hasVolume ? <VolumeRatio {...volumeInfo} /> : <UnavailableMetric label={t("stock.volumeRatioShort")} />}
+          </>
+        ) : tickDeals ? (
+          <AvgPrice lastPrice={lastPrice} tickDeals={tickDeals} />
+        ) : (
+          <UnavailableMetric label={t("stock.averagePrice")} />
+        )}
+      </Box>
+    </Box>
   );
 }

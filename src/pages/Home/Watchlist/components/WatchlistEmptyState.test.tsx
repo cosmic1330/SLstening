@@ -6,7 +6,6 @@ import i18n from "../../../../i18n";
 import WatchlistEmptyState from "./WatchlistEmptyState";
 
 const onAdd = vi.fn();
-const onCreateCategory = vi.fn();
 
 const renderState = (props: Partial<ComponentProps<typeof WatchlistEmptyState>> = {}) => render(
   <WatchlistEmptyState
@@ -14,7 +13,6 @@ const renderState = (props: Partial<ComponentProps<typeof WatchlistEmptyState>> 
     noMatches={false}
     hasCategory={false}
     onAdd={onAdd}
-    onCreateCategory={onCreateCategory}
     {...props}
   />,
 );
@@ -23,12 +21,11 @@ describe("WatchlistEmptyState", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("en");
     onAdd.mockReset();
-    onCreateCategory.mockReset();
   });
 
   afterEach(cleanup);
 
-  it("shows the category mascot, localized copy, and create action when no categories exist", () => {
+  it("starts with stock search when no categories exist", () => {
     const { container } = renderState();
 
     expect(screen.getByRole("heading", { name: i18n.t("watchlist.emptyNoCategoriesTitle") })).toBeTruthy();
@@ -38,9 +35,8 @@ describe("WatchlistEmptyState", () => {
     expect(image?.getAttribute("alt")).toBe("");
     expect(image?.getAttribute("aria-hidden")).toBe("true");
 
-    fireEvent.click(screen.getByRole("button", { name: i18n.t("watchlist.createCategory") }));
-    expect(onCreateCategory).toHaveBeenCalledOnce();
-    expect(onAdd).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("watchlist.searchStocks") }));
+    expect(onAdd).toHaveBeenCalledOnce();
   });
 
   it("shows the stock mascot, localized copy, and add action for an empty category", () => {
@@ -52,7 +48,6 @@ describe("WatchlistEmptyState", () => {
 
     fireEvent.click(screen.getByRole("button", { name: i18n.t("watchlist.addStock") }));
     expect(onAdd).toHaveBeenCalledOnce();
-    expect(onCreateCategory).not.toHaveBeenCalled();
   });
 
   it("keeps a filter no-results state lightweight without a mascot or action", () => {

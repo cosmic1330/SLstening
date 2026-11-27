@@ -13,6 +13,7 @@ The watchlist is durable user configuration, not a projection of live market dat
 ## Model and Invariants
 
 - There is no built-in or virtual category. Empty category lists are valid; the active-category sentinel is the empty string.
+- With no categories, the watchlist opens stock search first. The user confirms a category name after choosing a stock, and the category and its initial membership commit together.
 - Stock identity must be stable; category and stock IDs are the relationships persisted by the store.
 - Custom category names are trimmed and compared case-insensitively for uniqueness.
 - Deleting or normalizing categories must repair active, pinned, and recent category references.

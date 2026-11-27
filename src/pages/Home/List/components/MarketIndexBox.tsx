@@ -10,16 +10,18 @@ import useWtxDeals from "../../../../hooks/useWtxDeals";
 import { FutureIds } from "../../../../types";
 import useConditionalDeals from "../../../../hooks/useConditionalDeals";
 import MarketDataStatus from "../../../../components/MarketDataStatus";
-import type { MarketSession } from "../../../../utils/marketResourceState";
+import { semanticTokens } from "../../../../theme";
+import type { MarketResourceState } from "../../../../utils/marketResourceState";
 
 const MakChart = lazy(() => import("../../../../components/CommonChart/MakChart"));
 const StockTickChart = lazy(() => import("../../../../components/StockBox/StockTickChart"));
+const INDEX_CHART_HEIGHT = 104;
 
 function ChartAreaFallback() {
   const { t } = useTranslation();
 
   return (
-    <Box role="status" aria-live="polite" sx={{ height: 64, display: "grid", placeItems: "center", color: "text.secondary" }}>
+    <Box role="status" aria-live="polite" sx={{ height: INDEX_CHART_HEIGHT, display: "grid", placeItems: "center", color: "text.secondary" }}>
       <Typography variant="caption">{t("app.loading")}</Typography>
     </Box>
   );
@@ -27,11 +29,9 @@ function ChartAreaFallback() {
 
 const StyledIndexCard = styled(Box)(() => ({
   position: "relative",
-  background: "rgba(10, 10, 15, 0.85)",
-  backdropFilter: "blur(20px)",
+  background: semanticTokens.analysis.panel,
   borderRadius: "16px",
   border: "1px solid rgba(255, 255, 255, 0.12)",
-  padding: "12px",
   cursor: "pointer",
   transition: "all 0.2s ease",
   overflow: "hidden",
@@ -71,7 +71,8 @@ export const MarketIndexItemLayout = ({
   percent,
   change,
   mainColor,
-  marketSession,
+  state,
+  retry,
   children,
   onClick,
   ariaLabel,
@@ -83,14 +84,15 @@ export const MarketIndexItemLayout = ({
   percent: number | null;
   change: number | null;
   mainColor: string;
-  marketSession: MarketSession;
+  state: MarketResourceState;
+  retry?: () => void;
   children: React.ReactNode;
   onClick: () => void;
   ariaLabel: string;
   primaryActionEnabled: boolean;
   containerRef: React.RefObject<HTMLDivElement>;
 }) => {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const locale = normalizeLanguage(i18n.resolvedLanguage);
   const safePrice = Number.isFinite(price) ? Number(price) : null;
   const safePercent = Number.isFinite(percent) ? Number(percent) : null;
@@ -99,7 +101,7 @@ export const MarketIndexItemLayout = ({
   return (
     <StyledIndexCard
       ref={containerRef}
-      sx={{ cursor: primaryActionEnabled ? "pointer" : "default" }}
+      sx={{ p: { xs: 3, sm: 4, lg: 5 }, cursor: primaryActionEnabled ? "pointer" : "default" }}
     >
       {primaryActionEnabled ? (
         <Box
@@ -122,51 +124,27 @@ export const MarketIndexItemLayout = ({
           }}
         />
       ) : null}
-      <Stack
-        direction="row"
-        justifyContent="space-between"
-        alignItems="center"
-        sx={{ position: "relative", zIndex: 1, mb: 1 }}
-      >
-        <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mb: 0.2 }}>
-            {marketSession === "closed" ? (
-              <Box
-                component="span"
-                sx={{
-                  flexShrink: 0,
-                  borderRadius: 0.75,
-                  bgcolor: "rgba(148, 163, 184, 0.18)",
-                  border: "1px solid rgba(148, 163, 184, 0.38)",
-                  color: "rgba(226, 232, 240, 0.78)",
-                  px: 0.45,
-                  py: 0.05,
-                  fontSize: "8px",
-                  fontWeight: 900,
-                  lineHeight: 1.3,
-                }}
-              >
-                {t("marketData.closedShort")}
-              </Box>
-            ) : null}
-            <Typography
-              sx={{
-                minWidth: 0,
-                color: "rgba(255,255,255,0.7)",
-                fontWeight: 900,
-                fontSize: "10px",
-                lineHeight: 1.3,
-                textTransform: "uppercase",
-              }}
-            >
-              {name}
-            </Typography>
-          </Stack>
+      <Stack sx={{ mb: 3 }} spacing={2}>
+        <Typography
+          component="h3"
+          sx={{
+            minWidth: 0,
+            color: semanticTokens.analysis.textMuted,
+            fontWeight: 750,
+            fontSize: "0.875rem",
+            lineHeight: 1.3,
+            overflowWrap: "anywhere",
+          }}
+        >
+          {name}
+        </Typography>
+        <Stack direction="row" justifyContent="space-between" alignItems="baseline" gap={2} flexWrap="wrap">
           <Typography
             sx={{
-              fontWeight: 900,
-              color: "white",
-              fontSize: "16px",
+              fontWeight: 750,
+              color: semanticTokens.analysis.text,
+              fontSize: { xs: "1.5rem", lg: "1.75rem" },
+              fontVariantNumeric: "tabular-nums",
               lineHeight: 1,
             }}
           >
@@ -175,41 +153,28 @@ export const MarketIndexItemLayout = ({
               maximumFractionDigits: 1,
             })}
           </Typography>
-        </Box>
-        <Box sx={{ textAlign: "right", flexShrink: 0 }}>
-          <Typography
-            sx={{
-              fontWeight: 900,
-              color: mainColor,
-              fontSize: "12px",
-              lineHeight: 1.2,
-            }}
-          >
-            {safeChange === null ? "—" : `${safeChange > 0 ? "+" : ""}${safeChange.toFixed(1)}`}
-          </Typography>
-          <Typography
-            sx={{
-              fontWeight: 900,
-              color: mainColor,
-              fontSize: "11px",
-              opacity: 0.8,
-              lineHeight: 1.2,
-            }}
-          >
-            {safePercent === null ? "—" : `(${safePercent > 0 ? "+" : ""}${safePercent.toFixed(2)}%)`}
-          </Typography>
-        </Box>
+          <Stack direction="row" gap={1.25} sx={{ color: mainColor, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+            <Typography variant="body2" fontWeight={750}>
+              {safeChange === null ? "—" : `${safeChange > 0 ? "+" : ""}${safeChange.toFixed(1)}`}
+            </Typography>
+            <Typography variant="body2" fontWeight={650}>
+              {safePercent === null ? "—" : `(${safePercent > 0 ? "+" : ""}${safePercent.toFixed(2)}%)`}
+            </Typography>
+          </Stack>
+        </Stack>
       </Stack>
 
       <Box
         sx={{
-          flex: 1,
-          height: 64,
-          position: "relative",
+          minHeight: INDEX_CHART_HEIGHT,
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
           mt: "auto",
         }}
       >
         {children}
+        <MarketDataStatus state={state} retry={retry} compact />
       </Box>
     </StyledIndexCard>
   );
@@ -252,18 +217,16 @@ function MarketIndexNasdaqItem({
       percent={percent}
       change={change}
       mainColor={mainColor}
-      marketSession={state.marketSession}
+      state={state}
+      retry={retry}
       onClick={openDetailWindow}
       ariaLabel={t("a11y.openMarket", { name })}
       primaryActionEnabled={state.phase === "ready"}
       containerRef={containerRef}
     >
       {deals?.data.length ? (
-        <Box role="img" aria-label={t("a11y.stockChart", { name })}><Suspense fallback={<ChartAreaFallback />}><MakChart deals={deals} height={64} hideTooltip={true} /></Suspense></Box>
-      ) : (
-        <MarketDataStatus state={state} retry={retry} compact />
-      )}
-      {deals?.data.length ? <MarketDataStatus state={state} retry={retry} compact overlay /> : null}
+        <Box role="img" aria-label={t("a11y.stockChart", { name })}><Suspense fallback={<ChartAreaFallback />}><MakChart deals={deals} height={INDEX_CHART_HEIGHT} hideTooltip={true} /></Suspense></Box>
+      ) : null}
     </MarketIndexItemLayout>
   );
 }
@@ -299,18 +262,16 @@ function MarketIndexWtxItem({
       percent={percent}
       change={change}
       mainColor={mainColor}
-      marketSession={state.marketSession}
+      state={state}
+      retry={retry}
       onClick={openDetailWindow}
       ariaLabel={t("a11y.openMarket", { name })}
       primaryActionEnabled={state.phase === "ready"}
       containerRef={containerRef}
     >
       {deals?.data?.length ? (
-        <Box role="img" aria-label={t("a11y.stockChart", { name })}><Suspense fallback={<ChartAreaFallback />}><MakChart deals={deals} height={64} hideTooltip={true} /></Suspense></Box>
-      ) : (
-        <MarketDataStatus state={state} retry={retry} compact />
-      )}
-      {deals?.data?.length ? <MarketDataStatus state={state} retry={retry} compact overlay /> : null}
+        <Box role="img" aria-label={t("a11y.stockChart", { name })}><Suspense fallback={<ChartAreaFallback />}><MakChart deals={deals} height={INDEX_CHART_HEIGHT} hideTooltip={true} /></Suspense></Box>
+      ) : null}
     </MarketIndexItemLayout>
   );
 }
@@ -345,18 +306,16 @@ function MarketIndexTickItem({
       percent={percent}
       change={change}
       mainColor={mainColor}
-      marketSession={tickState.marketSession}
+      state={tickState}
+      retry={retryTick}
       onClick={openDetailWindow}
       ariaLabel={t("a11y.openMarket", { name })}
       primaryActionEnabled={tickState.phase === "ready"}
       containerRef={containerRef}
     >
       {tickDeals ? (
-        <Box role="img" aria-label={t("a11y.stockChart", { name })}><Suspense fallback={<ChartAreaFallback />}><StockTickChart tickDeals={tickDeals} /></Suspense></Box>
-      ) : (
-        <MarketDataStatus state={tickState} retry={retryTick} compact />
-      )}
-      {tickDeals ? <MarketDataStatus state={tickState} retry={retryTick} compact overlay /> : null}
+        <Box role="img" aria-label={t("a11y.stockChart", { name })}><Suspense fallback={<ChartAreaFallback />}><StockTickChart tickDeals={tickDeals} height={INDEX_CHART_HEIGHT} /></Suspense></Box>
+      ) : null}
     </MarketIndexItemLayout>
   );
 }

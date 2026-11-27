@@ -12,6 +12,7 @@ const reorderHandlers = vi.hoisted(() => ({
 const motionState = vi.hoisted(() => ({ reduced: false }));
 const downloadState = vi.hoisted(() => ({
   disable: false,
+  failed: false,
   handleDownloadMenu: vi.fn(),
 }));
 
@@ -29,6 +30,7 @@ const storeState = vi.hoisted(() => ({
     { id: "2317", name: "Hon Hai", group: "Electronics", type: "stock" },
   ],
   setCategoryStockIds: vi.fn(),
+  addCategory: vi.fn(),
 }));
 
 vi.mock("framer-motion", () => ({
@@ -96,10 +98,12 @@ describe("AddStockDialog category stock management", () => {
     ];
     storeState.stocks = storeState.menu.filter((stock) => stock.id !== "2454");
     storeState.setCategoryStockIds.mockReset().mockResolvedValue(undefined);
+    storeState.addCategory.mockReset().mockResolvedValue(undefined);
     reorderHandlers.onReorder = null;
     reorderHandlers.onDragEnd = null;
     motionState.reduced = false;
     downloadState.disable = false;
+    downloadState.failed = false;
     downloadState.handleDownloadMenu.mockReset().mockResolvedValue(undefined);
   });
 
@@ -117,6 +121,63 @@ describe("AddStockDialog category stock management", () => {
       expect.stringContaining("2330"),
       expect.stringContaining("2317"),
     ]);
+  });
+
+  it("creates a named category with the first stock from the same dialog", async () => {
+    storeState.categories = [];
+    storeState.stocks = [];
+    const onClose = vi.fn();
+    render(<AddStockDialog open activeCategoryId="" onClose={onClose} />);
+
+    expect(screen.queryByRole("textbox", { name: /Category name/ })).toBeNull();
+    await chooseStock("2330", /2330.*TSMC/);
+    const category = screen.getByRole("textbox", { name: /Category name/ }) as HTMLInputElement;
+    expect(category.value).toBe("My watchlist");
+    fireEvent.change(category, { target: { value: "Semiconductors" } });
+    expect(storeState.addCategory).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Create category and add stock" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(storeState.addCategory).toHaveBeenCalledExactlyOnceWith("Semiconductors", "2330");
+    expect(storeState.setCategoryStockIds).not.toHaveBeenCalled();
+  });
+
+  it("retries a failed first-stock save and clears the selection when the search changes", async () => {
+    storeState.categories = [];
+    storeState.stocks = [];
+    storeState.addCategory.mockRejectedValueOnce(new Error("write failed"));
+    const onClose = vi.fn();
+    render(<AddStockDialog open activeCategoryId="" onClose={onClose} />);
+
+    await chooseStock("2330", /2330.*TSMC/);
+    fireEvent.click(screen.getByRole("button", { name: "Create category and add stock" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not add");
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "2454" } });
+    expect(screen.queryByRole("button", { name: "Create category and add stock" })).toBeNull();
+    fireEvent.click(await screen.findByRole("option", { name: /2454.*MediaTek/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Create category and add stock" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(storeState.addCategory).toHaveBeenLastCalledWith("My watchlist", "2454");
+  });
+
+  it("keeps catalog retry and subsequent search in the first-stock dialog", async () => {
+    const menu = storeState.menu;
+    storeState.menu = [];
+    storeState.categories = [];
+    storeState.stocks = [];
+    downloadState.failed = true;
+    const props = { open: true, activeCategoryId: "", onClose: vi.fn() };
+    const view = render(<AddStockDialog {...props} />);
+    expect(screen.getByRole("alert").textContent).toContain("The stock list could not be updated.");
+    fireEvent.click(screen.getByRole("button", { name: "Update stock list" }));
+    expect(downloadState.handleDownloadMenu).toHaveBeenCalledOnce();
+
+    storeState.menu = menu;
+    downloadState.failed = false;
+    view.rerender(<AddStockDialog {...props} />);
+    await chooseStock("2330", /2330.*TSMC/);
+    expect(screen.getByRole("textbox", { name: /Category name/ })).toBeTruthy();
   });
 
   it("keeps the auto-focused catalog closed until the user searches", async () => {

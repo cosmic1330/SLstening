@@ -9,6 +9,7 @@
  * Requires Node.js 18 or newer.
  */
 import { readFile, stat } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -17,9 +18,15 @@ const MAX_LINE_BYTES = 1024 * 1024;
 const MAX_PENDING = 8;
 const REQUEST_TIMEOUT_MS = 30_000;
 const CLOSE_DRAIN_TIMEOUT_MS = 1_000;
+const PRESENCE_INTERVAL_MS = 10_000;
+const PRESENCE_TIMEOUT_MS = 750;
+const clientId = randomUUID();
 const pending = new Map();
 const inFlight = new Set();
 let closing = false;
+let clientName;
+let heartbeatTimer;
+let heartbeatInFlight;
 
 function log(message) {
   process.stderr.write(`[slstening-agent] ${message}\n`);
@@ -59,17 +66,20 @@ async function readDiscovery() {
   throw new Error(`SLstening is not running or discovery is unavailable: ${lastError?.message ?? "file not found"}`);
 }
 
-async function callApp(request, controller) {
+async function callApp(request, controller, presence = false) {
   let discovery;
   let response;
   try {
     discovery = await readDiscovery();
-    response = await fetch(discovery.endpoint, {
+    const endpoint = new URL(discovery.endpoint);
+    if (presence) endpoint.pathname = "/mcp/presence";
+    response = await fetch(endpoint, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${discovery.token}`,
-        host: new URL(discovery.endpoint).host,
+        host: endpoint.host,
+        "x-slistening-client-id": clientId,
       },
       body: JSON.stringify(request),
       signal: controller.signal,
@@ -88,6 +98,18 @@ async function callApp(request, controller) {
   }
   if (!response.ok) throw new Error(`APP_UNAVAILABLE: ${payload.error ?? response.status}`);
   return payload;
+}
+
+async function reportPresence(notice) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PRESENCE_TIMEOUT_MS);
+  try {
+    await callApp(notice, controller, true);
+  } catch {
+    // Visibility is optional, including with an older desktop gateway.
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function callAppWithTimeout(request, controller) {
@@ -152,6 +174,17 @@ async function handleLine(line) {
   pending.set(String(request.id), controller);
   try {
     const response = await callAppWithTimeout(request, controller);
+    if (request.method === "initialize" && response.result) {
+      clientName = typeof request.params?.clientInfo?.name === "string"
+        ? request.params.clientInfo.name
+        : null;
+      if (!closing && !heartbeatTimer) {
+        heartbeatTimer = setInterval(() => {
+          heartbeatInFlight = reportPresence({ clientName });
+        }, PRESENCE_INTERVAL_MS);
+        heartbeatTimer.unref();
+      }
+    }
     process.stdout.write(`${JSON.stringify(response)}\n`);
   } catch (error) {
     const message = error?.name === "AbortError" ? "Request cancelled" : String(error?.message ?? error);
@@ -178,19 +211,19 @@ input.on("line", (line) => {
   inFlight.add(task);
   void task.then(() => inFlight.delete(task), () => inFlight.delete(task));
 });
-input.on("close", () => {
+input.on("close", async () => {
   closing = true;
-  const finish = () => {
-    for (const controller of pending.values()) controller.abort();
-    process.exit(0);
-  };
-  if (inFlight.size === 0) {
-    finish();
-    return;
-  }
-  const timeout = setTimeout(finish, CLOSE_DRAIN_TIMEOUT_MS);
-  void Promise.allSettled([...inFlight]).then(() => {
+  clearInterval(heartbeatTimer);
+  if (inFlight.size) {
+    let timeout;
+    await Promise.race([
+      Promise.allSettled([...inFlight]),
+      new Promise((resolve) => { timeout = setTimeout(resolve, CLOSE_DRAIN_TIMEOUT_MS); }),
+    ]);
     clearTimeout(timeout);
-    finish();
-  });
+  }
+  for (const controller of pending.values()) controller.abort();
+  await heartbeatInFlight;
+  if (clientName !== undefined) await reportPresence({ disconnect: true });
+  process.exit(0);
 });

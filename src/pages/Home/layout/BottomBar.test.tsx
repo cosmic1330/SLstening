@@ -34,11 +34,15 @@ describe("BottomBar MCP destination", () => {
     );
 
     const button = screen.getByRole("button", { name: "navigation.mcpWithStatus:mcp.status.ready" });
+    const tracking = screen.getByRole("button", { name: "navigation.tracking" });
     expect(screen.getAllByRole("button")).toHaveLength(4);
+    expect(tracking.getAttribute("aria-current")).toBe("page");
     expect(button.getAttribute("title")).toBe("navigation.mcpWithStatus:mcp.status.ready");
     expect(screen.getByText("navigation.mcp")).toBeTruthy();
 
     fireEvent.click(button);
     expect(screen.getByTestId("route").textContent).toBe("route:/dashboard/mcp");
+    expect(button.getAttribute("aria-current")).toBe("page");
+    expect(tracking.getAttribute("aria-current")).toBeNull();
   });
 });

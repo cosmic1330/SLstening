@@ -4,7 +4,6 @@ import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
 import {
@@ -12,17 +11,11 @@ import {
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  Divider,
   IconButton,
   Stack,
   TextField,
   Tooltip,
   Typography,
-  useMediaQuery,
-  useTheme,
 } from "@mui/material";
 import { Reorder, useDragControls, useReducedMotion } from "framer-motion";
 import {
@@ -33,19 +26,14 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { WATCHLIST_RADIUS } from "../../../../components/StockBox/constants";
 import useStocksStore from "../../../../store/Stock.store";
 import { CategoryType } from "../../../../types";
-import {
-  playfulButtonSx,
-  playfulDialogContentSx,
-  playfulDialogPaperSx,
-  playfulDialogTitleSx,
-  playfulFieldSx,
-  playfulIconButtonSx,
-  playfulPalette,
-  playfulPanelSx,
-} from "./playfulStyles";
+import { semanticTokens } from "../../../../theme";
+import WatchlistDialog from "./WatchlistDialog";
+import { dialogButtonSx, dialogDangerIconSx, dialogIconSx, dialogPanelSx } from "./watchlistDialogStyles";
+
+const palette = semanticTokens.analysis;
+const reorderListStyle = { listStyle: "none", margin: 0, padding: 0 };
 
 interface CategoryManageDialogProps {
   open: boolean;
@@ -108,17 +96,8 @@ function SortableCategoryRow({
       <Stack
         direction="row"
         alignItems="center"
-        spacing={0.25}
-        sx={{
-          minWidth: 0,
-          minHeight: 64,
-          px: 0.6,
-          py: 0.65,
-          mb: 0.9,
-          border: `2px solid rgba(25, 25, 25, 0.14)`,
-          borderRadius: WATCHLIST_RADIUS,
-          bgcolor: "rgba(255, 255, 255, 0.72)",
-        }}
+        gap={1}
+        sx={{ minWidth: 0, minHeight: 58, px: 2, py: 1.5 }}
       >
         {reduceMotion ? (
           <Stack direction="row" spacing={0} sx={{ flexShrink: 0 }}>
@@ -126,7 +105,7 @@ function SortableCategoryRow({
               disabled={pending || index === 0}
               aria-label={t("watchlist.moveUp", { name: category.name })}
               onClick={() => onMove(-1)}
-              sx={playfulIconButtonSx()}
+              sx={dialogIconSx}
             >
               <ArrowUpwardIcon aria-hidden="true" />
             </IconButton>
@@ -134,7 +113,7 @@ function SortableCategoryRow({
               disabled={pending || index === total - 1}
               aria-label={t("watchlist.moveDown", { name: category.name })}
               onClick={() => onMove(1)}
-              sx={playfulIconButtonSx()}
+              sx={dialogIconSx}
             >
               <ArrowDownwardIcon aria-hidden="true" />
             </IconButton>
@@ -159,7 +138,7 @@ function SortableCategoryRow({
               }
             }}
             sx={{
-              ...playfulIconButtonSx(),
+              ...dialogIconSx,
               touchAction: "none",
               cursor: pending ? "default" : "grab",
               "&:active": { cursor: "grabbing" },
@@ -172,11 +151,11 @@ function SortableCategoryRow({
           <Typography
             noWrap
             component="p"
+            title={category.name}
             sx={{
-              pl: 1.5,
-              color: playfulPalette.ink,
+              color: palette.text,
               fontSize: "0.86rem",
-              fontWeight: 850,
+              fontWeight: 750,
             }}
           >
             {category.name}
@@ -184,9 +163,8 @@ function SortableCategoryRow({
           <Typography
             component="p"
             sx={{
-              pl: 1.5,
               mt: 0.25,
-              color: playfulPalette.muted,
+              color: palette.textMuted,
               fontSize: "0.7rem",
               fontWeight: 650,
               fontVariantNumeric: "tabular-nums",
@@ -210,8 +188,6 @@ export default function CategoryManageDialog({
   onClose,
 }: CategoryManageDialogProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
   const reduceMotion = useReducedMotion();
   const categories = useStocksStore((state) => state.categories);
   const stocks = useStocksStore((state) => state.stocks);
@@ -388,216 +364,63 @@ export default function CategoryManageDialog({
   }, [onClose, pending]);
 
   return (
-    <Dialog
+    <WatchlistDialog
       open={open}
       onClose={close}
-      fullScreen={fullScreen}
-      fullWidth
-      maxWidth="sm"
-      slotProps={{ paper: { sx: playfulDialogPaperSx } }}
-    >
-      <DialogTitle component="div" sx={playfulDialogTitleSx}>
-        <Stack
-          direction="row"
-          alignItems="flex-start"
-          justifyContent="space-between"
-          spacing={1.5}
-        >
-          <Stack
-            direction="row"
-            spacing={1}
-            alignItems="center"
-            sx={{ minWidth: 0, flex: 1 }}
-          >
-            <Box
-              aria-hidden="true"
-              sx={{
-                width: 38,
-                height: 38,
-                flexShrink: 0,
-                display: "grid",
-                placeItems: "center",
-                border: `2px solid ${playfulPalette.outline}`,
-                borderRadius: WATCHLIST_RADIUS,
-                bgcolor: playfulPalette.pink,
-                boxShadow: `2px 2px 0 ${playfulPalette.outline}`,
-              }}
-            >
-              <FolderOutlinedIcon fontSize="small" />
-            </Box>
-            <Box
-              sx={{
-                pl: 1.5,
-                minWidth: 0,
-              }}
-            >
-              <Typography
-                component="h2"
-                sx={{
-                  color: playfulPalette.ink,
-                  fontSize: { xs: "1.25rem", sm: "1.4rem" },
-                  fontWeight: 950,
-                  lineHeight: 1.15,
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {t("watchlist.manage")}
-              </Typography>
-              <Typography
-                component="p"
-                sx={{
-                  mt: 0.45,
-                  color: playfulPalette.muted,
-                  fontSize: "0.76rem",
-                  fontWeight: 650,
-                  lineHeight: 1.35,
-                }}
-              >
-                {t("watchlist.pinnedOrderHint")}
-              </Typography>
-            </Box>
-          </Stack>
+      busy={pending}
+      wide
+      title={t("watchlist.manage")}
+      description={t("watchlist.manageHint")}
+      actions={
+        <>
+          {isDraftDirty && <Typography variant="caption" color="text.secondary" sx={{ mr: "auto" }}>{t("watchlist.orderPending")}</Typography>}
           <Button
-            disabled={pending}
+            disabled={pending || editor !== null || deleteCandidate !== null}
             type="button"
+            variant={isDraftDirty ? "contained" : "outlined"}
+            disableElevation
             onClick={() => void saveDraftOrdersAndClose()}
-            sx={{
-              ...playfulButtonSx(playfulPalette.blue),
-              flexShrink: 0,
-              minWidth: 0,
-              px: { xs: 1.25, sm: 1.5 },
-            }}
+            sx={dialogButtonSx}
           >
             {t("watchlist.save")}
           </Button>
-        </Stack>
-      </DialogTitle>
-      <DialogContent sx={playfulDialogContentSx} aria-busy={pending}>
-        {error ? (
-          <Alert
-            role="alert"
-            severity="error"
-            sx={{
-              mb: 1.5,
-              border: `2px solid ${playfulPalette.outline}`,
-              borderRadius: WATCHLIST_RADIUS,
-              bgcolor: playfulPalette.dangerSoft,
-              color: playfulPalette.ink,
-              fontWeight: 750,
-            }}
-          >
-            {error}
-          </Alert>
-        ) : null}
-        {pending ? (
-          <Stack
-            direction="row"
-            spacing={0.75}
-            alignItems="center"
-            role="status"
-            aria-live="polite"
-            sx={{
-              mb: 1.25,
-              color: playfulPalette.blueDark,
-              fontSize: "0.78rem",
-              fontWeight: 850,
-            }}
-          >
-            <CircularProgress
-              size={15}
-              sx={{ color: playfulPalette.blueDark }}
-              aria-hidden="true"
-            />
+        </>
+      }
+    >
+      <Stack spacing={4}>
+        {error && <Alert role="alert" severity="error">{error}</Alert>}
+        {pending && (
+          <Stack direction="row" spacing={2} alignItems="center" role="status" aria-live="polite" sx={{ color: palette.textMuted, fontSize: "0.8125rem" }}>
+            <CircularProgress size={14} aria-hidden="true" />
             {t("watchlist.saving")}
           </Stack>
-        ) : null}
+        )}
 
         {deleteCandidate ? (
-          <Box
-            component="section"
-            aria-labelledby="delete-category-title"
-            sx={{
-              ...playfulPanelSx,
-              bgcolor: playfulPalette.dangerSoft,
-              mt: 0.5,
-            }}
-          >
-            <Stack direction="row" spacing={1} alignItems="flex-start">
-              <Box
-                aria-hidden="true"
-                sx={{
-                  width: 40,
-                  height: 40,
-                  flexShrink: 0,
-                  display: "grid",
-                  placeItems: "center",
-                  border: `2px solid ${playfulPalette.outline}`,
-                  borderRadius: WATCHLIST_RADIUS,
-                  bgcolor: playfulPalette.danger,
-                  color: playfulPalette.white,
-                  boxShadow: `2px 2px 0 ${playfulPalette.outline}`,
-                }}
-              >
-                <DeleteOutlineIcon fontSize="small" />
-              </Box>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography
-                  id="delete-category-title"
-                  component="h3"
-                  sx={{
-                    color: playfulPalette.ink,
-                    fontSize: "1rem",
-                    fontWeight: 950,
-                    lineHeight: 1.2,
-                    overflowWrap: "anywhere",
-                  }}
-                >
+          <Box component="section" aria-labelledby="delete-category-title" sx={{ ...dialogPanelSx, p: { xs: 4, sm: 5 }, borderColor: "error.dark" }}>
+            <Stack direction="row" alignItems="flex-start" gap={3}>
+              <DeleteOutlineIcon color="error" aria-hidden="true" sx={{ flexShrink: 0, mt: 0.5 }} />
+              <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                <Typography id="delete-category-title" component="h3" fontWeight={750}>
                   {t("watchlist.deleteTitle", { name: deleteCandidate.name })}
                 </Typography>
-                <Typography
-                  component="p"
-                  sx={{
-                    mt: 0.75,
-                    color: playfulPalette.muted,
-                    fontSize: "0.82rem",
-                    fontWeight: 650,
-                    lineHeight: 1.45,
-                  }}
-                >
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
                   {t("watchlist.deleteMessage", { count: orphanCount })}
                 </Typography>
-                <Stack
-                  direction="row"
-                  justifyContent="flex-end"
-                  spacing={1}
-                  mt={1.5}
-                >
-                  <Button
-                    disabled={pending}
-                    type="button"
-                    onClick={() => setDeleteCandidate(null)}
-                    sx={playfulButtonSx(playfulPalette.white)}
-                  >
-                    {t("watchlist.cancel")}
-                  </Button>
-                  <Button
-                    disabled={pending}
-                    type="button"
-                    onClick={() => void confirmDelete()}
-                    sx={{
-                      ...playfulButtonSx(playfulPalette.dangerSoft),
-                      color: playfulPalette.dangerText,
-                    }}
-                  >
-                    {t("watchlist.confirmDelete")}
-                  </Button>
-                </Stack>
               </Box>
+            </Stack>
+            <Stack direction="row" justifyContent="flex-end" flexWrap="wrap" gap={2} sx={{ mt: 4 }}>
+              <Button disabled={pending} onClick={() => setDeleteCandidate(null)} sx={dialogButtonSx}>
+                {t("watchlist.cancel")}
+              </Button>
+              <Button type="button" color="error" variant="contained" disableElevation disabled={pending} onClick={() => void confirmDelete()} sx={dialogButtonSx}>
+                {t("watchlist.confirmDelete")}
+              </Button>
             </Stack>
           </Box>
         ) : (
           <>
-            {editor ? (
+            {editor && (
               <Box
                 component="form"
                 aria-labelledby="category-editor-title"
@@ -605,25 +428,10 @@ export default function CategoryManageDialog({
                   event.preventDefault();
                   void saveName();
                 }}
-                sx={{
-                  ...playfulPanelSx,
-                  mt: 1.5,
-                  mb: 2,
-                  bgcolor: "rgba(244, 181, 208, 0.28)",
-                }}
+                sx={{ ...dialogPanelSx, p: { xs: 4, sm: 5 } }}
               >
-                <Typography
-                  id="category-editor-title"
-                  component="h3"
-                  sx={{
-                    color: playfulPalette.ink,
-                    fontSize: "0.98rem",
-                    fontWeight: 950,
-                  }}
-                >
-                  {editor.id
-                    ? t("watchlist.rename")
-                    : t("watchlist.newCategory")}
+                <Typography id="category-editor-title" component="h3" fontWeight={750}>
+                  {editor.id ? t("watchlist.rename") : t("watchlist.newCategory")}
                 </Typography>
                 <TextField
                   autoFocus
@@ -631,278 +439,130 @@ export default function CategoryManageDialog({
                   disabled={pending}
                   label={t("watchlist.categoryName")}
                   value={editor.name}
-                  onChange={(event) =>
-                    setEditor({ ...editor, name: event.target.value })
-                  }
+                  onChange={(event) => setEditor({ ...editor, name: event.target.value })}
                   error={Boolean(error)}
-                  sx={{ ...playfulFieldSx, mt: 1.25 }}
+                  sx={{ mt: 4 }}
                 />
-                <Stack
-                  direction="row"
-                  justifyContent="flex-end"
-                  spacing={1}
-                  mt={1.5}
-                >
-                  <Button
-                    disabled={pending}
-                    type="button"
-                    onClick={() => {
-                      setEditor(null);
-                      setError("");
-                    }}
-                    sx={playfulButtonSx(playfulPalette.white)}
-                  >
+                <Stack direction="row" justifyContent="flex-end" flexWrap="wrap" gap={2} sx={{ mt: 3 }}>
+                  <Button disabled={pending} type="button" onClick={() => { setEditor(null); setError(""); }} sx={dialogButtonSx}>
                     {t("watchlist.cancel")}
                   </Button>
-                  <Button
-                    disabled={pending}
-                    type="submit"
-                    sx={playfulButtonSx(playfulPalette.blue)}
-                  >
+                  <Button disabled={pending} type="submit" variant="contained" disableElevation sx={dialogButtonSx}>
                     {t("watchlist.save")}
                   </Button>
                 </Stack>
               </Box>
-            ) : (
-              <Button
-                fullWidth
-                type="button"
-                startIcon={<AddIcon aria-hidden="true" />}
-                onClick={() => setEditor({ name: "" })}
-                sx={{
-                  ...playfulButtonSx(playfulPalette.blue),
-                  mt: 1.5,
-                  mb: 2,
-                  justifyContent: "flex-start",
-                  px: 1.5,
-                }}
-              >
-                {t("watchlist.newCategory")}
-              </Button>
             )}
 
-            <Divider sx={{ mb: 2, borderColor: "rgba(25, 25, 25, 0.18)" }} />
-            <Box
-              component="section"
-              aria-labelledby="custom-category-list-title"
-            >
-              <Typography
-                id="custom-category-list-title"
-                component="h3"
-                sx={{
-                  mb: 0.75,
-                  color: playfulPalette.ink,
-                  fontSize: "0.9rem",
-                  fontWeight: 950,
-                }}
-              >
-                {t("watchlist.categories")}
-              </Typography>
-              {orderedCategories.length ? (
-                <Reorder.Group
-                  axis="y"
-                  values={categoryDraftIds}
-                  onReorder={(ids) => {
-                    if (!pending) setCategoryDraftIds(ids);
-                  }}
-                  style={{ listStyle: "none", margin: 0, padding: 0 }}
-                >
-                  {orderedCategories.map((category, index) => {
-                    const pinned = pinnedDraft.includes(category.id);
-                    return (
-                      <SortableCategoryRow
-                        key={category.id}
-                        category={category}
-                        index={index}
-                        total={orderedCategories.length}
-                        pending={pending}
-                        reduceMotion={reduceMotion}
-                        onMove={(offset) =>
-                          setCategoryDraftIds((ids) => move(ids, index, offset))
-                        }
-                        actions={
-                          <>
-                            <Tooltip
-                              title={
-                                pinned
-                                  ? t("watchlist.unpin")
-                                  : t("watchlist.pin")
-                              }
-                              slotProps={{
-                                tooltip: {
-                                  sx: { borderRadius: WATCHLIST_RADIUS },
-                                },
-                              }}
-                            >
-                              <IconButton
-                                disabled={pending}
-                                aria-label={
-                                  pinned
-                                    ? t("watchlist.unpinCategory", {
-                                        name: category.name,
-                                      })
-                                    : t("watchlist.pinCategory", {
-                                        name: category.name,
-                                      })
-                                }
-                                onClick={() => void togglePin(category.id)}
-                                sx={{
-                                  ...playfulIconButtonSx(
-                                    playfulPalette.blueDark,
-                                  ),
-                                  bgcolor: pinned
-                                    ? playfulPalette.yellow
-                                    : playfulPalette.white,
-                                  "&:hover": {
-                                    bgcolor: pinned
-                                      ? playfulPalette.yellow
-                                      : playfulPalette.white,
-                                  },
-                                }}
-                              >
-                                {pinned ? (
-                                  <PushPinIcon aria-hidden="true" />
-                                ) : (
-                                  <PushPinOutlinedIcon aria-hidden="true" />
-                                )}
-                              </IconButton>
-                            </Tooltip>
-                            <Tooltip
-                              title={t("watchlist.rename")}
-                              slotProps={{
-                                tooltip: {
-                                  sx: { borderRadius: WATCHLIST_RADIUS },
-                                },
-                              }}
-                            >
-                              <IconButton
-                                disabled={pending}
-                                aria-label={t("watchlist.renameCategory", {
-                                  name: category.name,
-                                })}
-                                onClick={() => {
-                                  setEditor({
-                                    id: category.id,
-                                    name: category.name,
-                                  });
-                                  setError("");
-                                }}
-                                sx={playfulIconButtonSx(
-                                  playfulPalette.blueDark,
-                                )}
-                              >
-                                <EditOutlinedIcon aria-hidden="true" />
-                              </IconButton>
-                            </Tooltip>
-                            <Tooltip
-                              title={t("watchlist.delete")}
-                              slotProps={{
-                                tooltip: {
-                                  sx: { borderRadius: WATCHLIST_RADIUS },
-                                },
-                              }}
-                            >
-                              <IconButton
-                                disabled={pending}
-                                aria-label={t("watchlist.deleteCategory", {
-                                  name: category.name,
-                                })}
-                                onClick={() => setDeleteCandidate(category)}
-                                sx={playfulIconButtonSx(playfulPalette.danger)}
-                              >
-                                <DeleteOutlineIcon aria-hidden="true" />
-                              </IconButton>
-                            </Tooltip>
-                          </>
-                        }
-                      />
-                    );
-                  })}
-                </Reorder.Group>
-              ) : (
-                <Typography
-                  sx={{
-                    color: playfulPalette.muted,
-                    fontSize: "0.82rem",
-                    fontWeight: 650,
-                    textAlign: "center",
-                    py: 2.5,
-                  }}
-                >
-                  {t("watchlist.noCustomCategories")}
-                </Typography>
-              )}
-            </Box>
-
-            {pinnedCategories.length ? (
-              <Box
-                component="section"
-                aria-labelledby="pinned-order-title"
-                sx={{
-                  ...playfulPanelSx,
-                  mt: 2.25,
-
-                  bgcolor: "rgba(243, 211, 109, 0.24)",
-                }}
-              >
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  spacing={0.75}
-                  sx={{ mb: 0.5 }}
-                >
-                  <PushPinIcon fontSize="small" aria-hidden="true" />
-                  <Typography
-                    id="pinned-order-title"
-                    component="h3"
-                    sx={{
-                      color: playfulPalette.ink,
-                      fontSize: "0.94rem",
-                      fontWeight: 950,
-                    }}
-                  >
-                    {t("watchlist.pinnedOrder")}
-                  </Typography>
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1.65fr) minmax(0, 1fr)" }, alignItems: "start", gap: 4 }}>
+              <Box component="section" aria-labelledby="custom-category-list-title" sx={{ ...dialogPanelSx, overflow: "hidden" }}>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={2} sx={{ px: 3, py: 2.5, borderBottom: "1px solid " + palette.dividerSubtle }}>
+                  <Typography id="custom-category-list-title" component="h3" fontWeight={750}>{t("watchlist.categories")}</Typography>
+                  {!editor && (
+                    <Button
+                      type="button"
+                      variant="contained"
+                      disableElevation
+                      disabled={pending}
+                      startIcon={<AddIcon aria-hidden="true" />}
+                      onClick={() => { setError(""); setEditor({ name: "" }); }}
+                      sx={dialogButtonSx}
+                    >
+                      {t("watchlist.newCategory")}
+                    </Button>
+                  )}
                 </Stack>
-                <Typography
-                  component="p"
-                  sx={{
-                    mb: 1,
-                    color: playfulPalette.muted,
-                    fontSize: "0.74rem",
-                    fontWeight: 650,
-                    lineHeight: 1.4,
-                  }}
-                >
-                  {t("watchlist.pinnedOrderHint")}
-                </Typography>
-                <Reorder.Group
-                  axis="y"
-                  values={pinnedDraft}
-                  onReorder={(ids) => {
-                    if (!pending) setPinnedDraft(ids);
-                  }}
-                  style={{ listStyle: "none", margin: 0, padding: 0 }}
-                >
-                  {pinnedCategories.map((category, index) => (
-                    <SortableCategoryRow
-                      key={category.id}
-                      category={category}
-                      index={index}
-                      total={pinnedCategories.length}
-                      pending={pending}
-                      reduceMotion={reduceMotion}
-                      onMove={(offset) =>
-                        setPinnedDraft((ids) => move(ids, index, offset))
-                      }
-                    />
-                  ))}
-                </Reorder.Group>
+                {orderedCategories.length ? (
+                  <Box sx={{ "& li + li": { borderTop: "1px solid " + palette.dividerSubtle } }}>
+                    <Reorder.Group axis="y" values={categoryDraftIds} onReorder={(ids) => { if (!pending) setCategoryDraftIds(ids); }} style={reorderListStyle}>
+                      {orderedCategories.map((category, index) => {
+                        const pinned = pinnedDraft.includes(category.id);
+                        return (
+                          <SortableCategoryRow
+                            key={category.id}
+                            category={category}
+                            index={index}
+                            total={orderedCategories.length}
+                            pending={pending}
+                            reduceMotion={reduceMotion}
+                            onMove={(offset) => setCategoryDraftIds((ids) => move(ids, index, offset))}
+                            actions={(
+                              <>
+                                <Tooltip title={t(pinned ? "watchlist.unpin" : "watchlist.pin")}>
+                                  <IconButton
+                                    disabled={pending}
+                                    aria-label={t(pinned ? "watchlist.unpinCategory" : "watchlist.pinCategory", { name: category.name })}
+                                    aria-pressed={pinned}
+                                    onClick={() => void togglePin(category.id)}
+                                    sx={{ ...dialogIconSx, ...(pinned ? { color: palette.focus, bgcolor: palette.focusTint } : {}) }}
+                                  >
+                                    {pinned ? <PushPinIcon fontSize="small" aria-hidden="true" /> : <PushPinOutlinedIcon fontSize="small" aria-hidden="true" />}
+                                  </IconButton>
+                                </Tooltip>
+                                <Tooltip title={t("watchlist.rename")}>
+                                  <IconButton
+                                    disabled={pending}
+                                    aria-label={t("watchlist.renameCategory", { name: category.name })}
+                                    onClick={() => { setError(""); setEditor({ id: category.id, name: category.name }); }}
+                                    sx={dialogIconSx}
+                                  >
+                                    <EditOutlinedIcon fontSize="small" aria-hidden="true" />
+                                  </IconButton>
+                                </Tooltip>
+                                <Tooltip title={t("watchlist.delete")}>
+                                  <IconButton
+                                    disabled={pending}
+                                    aria-label={t("watchlist.deleteCategory", { name: category.name })}
+                                    onClick={() => setDeleteCandidate(category)}
+                                    sx={dialogDangerIconSx}
+                                  >
+                                    <DeleteOutlineIcon fontSize="small" aria-hidden="true" />
+                                  </IconButton>
+                                </Tooltip>
+                              </>
+                            )}
+                          />
+                        );
+                      })}
+                    </Reorder.Group>
+                  </Box>
+                ) : (
+                  <Typography variant="body2" color="text.secondary" sx={{ p: 4 }}>{t("watchlist.noCustomCategories")}</Typography>
+                )}
               </Box>
-            ) : null}
+
+              <Box component="section" aria-labelledby="pinned-order-title" sx={{ ...dialogPanelSx, overflow: "hidden" }}>
+                <Box sx={{ p: 3, borderBottom: "1px solid " + palette.dividerSubtle }}>
+                  <Stack direction="row" spacing={2} alignItems="center">
+                    <PushPinIcon fontSize="small" aria-hidden="true" sx={{ color: palette.focus }} />
+                    <Typography id="pinned-order-title" component="h3" fontWeight={750}>{t("watchlist.pinnedOrder")}</Typography>
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>{t("watchlist.pinnedOrderHint")}</Typography>
+                </Box>
+                {pinnedCategories.length ? (
+                  <Box sx={{ "& li + li": { borderTop: "1px solid " + palette.dividerSubtle } }}>
+                    <Reorder.Group axis="y" values={pinnedDraft} onReorder={(ids) => { if (!pending) setPinnedDraft(ids); }} style={reorderListStyle}>
+                      {pinnedCategories.map((category, index) => (
+                        <SortableCategoryRow
+                          key={category.id}
+                          category={category}
+                          index={index}
+                          total={pinnedCategories.length}
+                          pending={pending}
+                          reduceMotion={reduceMotion}
+                          onMove={(offset) => setPinnedDraft((ids) => move(ids, index, offset))}
+                        />
+                      ))}
+                    </Reorder.Group>
+                  </Box>
+                ) : (
+                  <Typography variant="body2" color="text.secondary" sx={{ p: 3 }}>{t("watchlist.noPinnedCategories")}</Typography>
+                )}
+              </Box>
+            </Box>
           </>
         )}
-      </DialogContent>
-    </Dialog>
+      </Stack>
+    </WatchlistDialog>
   );
 }

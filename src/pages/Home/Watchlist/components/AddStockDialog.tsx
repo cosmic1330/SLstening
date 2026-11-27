@@ -1,6 +1,5 @@
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DownloadIcon from "@mui/icons-material/Download";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
@@ -12,35 +11,24 @@ import {
   Button,
   CircularProgress,
   createFilterOptions,
-  Dialog,
-  DialogContent,
-  DialogTitle,
   IconButton,
   InputAdornment,
   Stack,
   TextField,
   Typography,
-  useMediaQuery,
-  useTheme,
 } from "@mui/material";
 import { Reorder, useDragControls, useReducedMotion } from "framer-motion";
 import { type SyntheticEvent, type UIEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AutocompleteInputChangeReason } from "@mui/material/Autocomplete";
-import { WATCHLIST_RADIUS } from "../../../../components/StockBox/constants";
 import useDownloadStocks from "../../../../hooks/useDownloadStocks";
 import useStocksStore from "../../../../store/Stock.store";
 import { StockStoreType } from "../../../../types";
-import {
-  playfulButtonSx,
-  playfulDialogContentSx,
-  playfulDialogPaperSx,
-  playfulDialogTitleSx,
-  playfulFieldSx,
-  playfulIconButtonSx,
-  playfulPalette,
-  playfulPanelSx,
-} from "./playfulStyles";
+import { primitiveTokens, semanticTokens } from "../../../../theme";
+import WatchlistDialog from "./WatchlistDialog";
+import { dialogButtonSx, dialogDangerIconSx, dialogIconSx, dialogPanelSx } from "./watchlistDialogStyles";
+
+const palette = semanticTokens.analysis;
 
 interface AddStockDialogProps {
   open: boolean;
@@ -87,16 +75,8 @@ function SortableStockRow({
       <Stack
         direction="row"
         alignItems="center"
-        spacing={0.5}
-        sx={{
-          minHeight: 56,
-          px: 0.75,
-          mb: 0.75,
-          border: `2px solid rgba(25, 25, 25, 0.16)`,
-          borderRadius: WATCHLIST_RADIUS,
-          bgcolor: "rgba(255, 255, 255, 0.78)",
-          boxShadow: "2px 3px 0 rgba(25, 25, 25, 0.18)",
-        }}
+        gap={2}
+        sx={{ minHeight: 58, px: 2, py: 1.5 }}
       >
         {reduceMotion ? (
           <Stack
@@ -110,7 +90,7 @@ function SortableStockRow({
               disabled={pending || index === 0}
               aria-label={t("watchlist.moveUp", { name: stock.name })}
               onClick={() => onMove(stock.id, -1)}
-              sx={playfulIconButtonSx(playfulPalette.muted)}
+              sx={dialogIconSx}
             >
               <ArrowUpwardIcon aria-hidden="true" />
             </IconButton>
@@ -118,7 +98,7 @@ function SortableStockRow({
               disabled={pending || index === total - 1}
               aria-label={t("watchlist.moveDown", { name: stock.name })}
               onClick={() => onMove(stock.id, 1)}
-              sx={playfulIconButtonSx(playfulPalette.muted)}
+              sx={dialogIconSx}
             >
               <ArrowDownwardIcon aria-hidden="true" />
             </IconButton>
@@ -133,48 +113,23 @@ function SortableStockRow({
               controls.start(event);
             }}
             sx={{
-              color: playfulPalette.muted,
               cursor: pending ? "default" : "grab",
               "&:active": { cursor: "grabbing" },
-              ...playfulIconButtonSx(playfulPalette.muted),
+              ...dialogIconSx,
             }}
           >
             <DragIndicatorIcon aria-hidden="true" />
           </IconButton>
         )}
         <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography
-            fontWeight={800}
-            sx={{
-              pl: 1.5,
-              overflowWrap: "anywhere",
-              lineHeight: 1.25,
-              fontFamily:
-                '"Roboto Mono", "SFMono-Regular", Consolas, monospace',
-              fontVariantNumeric: "tabular-nums",
-            }}
-          >
-            {stock.id}
-          </Typography>
-          <Typography
-            variant="caption"
-            sx={{
-              pl: 1.5,
-              display: "block",
-              color: playfulPalette.muted,
-              overflowWrap: "anywhere",
-            }}
-          >
-            {stock.name}
-          </Typography>
+          <Typography noWrap title={stock.name} fontWeight={750} variant="body2">{stock.name}</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ fontFamily: primitiveTokens.font.numeric }}>{stock.id}</Typography>
         </Box>
         <IconButton
           disabled={pending}
           aria-label={t("watchlist.removeFromCurrent", { name: stock.name })}
           onClick={() => onRemove(stock.id)}
-          sx={{
-            ...playfulIconButtonSx(playfulPalette.danger),
-          }}
+          sx={dialogDangerIconSx}
         >
           <DeleteOutlineIcon aria-hidden="true" />
         </IconButton>
@@ -192,18 +147,19 @@ export default function AddStockDialog({
   onClose,
 }: AddStockDialogProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
   const categories = useStocksStore((state) => state.categories);
   const menu = useStocksStore((state) => state.menu);
   const stocks = useStocksStore((state) => state.stocks);
   const setCategoryStockIds = useStocksStore(
     (state) => state.setCategoryStockIds,
   );
-  const { handleDownloadMenu, disable: catalogUpdating } = useDownloadStocks();
+  const addCategory = useStocksStore((state) => state.addCategory);
+  const { handleDownloadMenu, disable: catalogUpdating, failed: catalogFailed } = useDownloadStocks();
 
   const [draftIds, setDraftIds] = useState<string[]>([]);
   const [searchInput, setSearchInput] = useState("");
+  const [firstStock, setFirstStock] = useState<StockStoreType | null>(null);
+  const [categoryName, setCategoryName] = useState("");
   const [catalogOptionLimit, setCatalogOptionLimit] =
     useState(CATALOG_PAGE_SIZE);
   const [pending, setPending] = useState(false);
@@ -216,6 +172,7 @@ export default function AddStockDialog({
     () => categories.find((category) => category.id === activeCategoryId),
     [activeCategoryId, categories],
   );
+  const needsFirstCategory = !activeCategory;
   const stockById = useMemo(() => {
     const result = new Map<string, StockStoreType>();
     [...menu, ...stocks].forEach((stock) => {
@@ -249,6 +206,8 @@ export default function AddStockDialog({
     setDraftIds(next);
     dragStartIdsRef.current = null;
     setSearchInput("");
+    setFirstStock(null);
+    setCategoryName(t("watchlist.firstCategoryName"));
     setCatalogOptionLimit(CATALOG_PAGE_SIZE);
     setError("");
   }, [activeCategoryId, open]);
@@ -313,12 +272,37 @@ export default function AddStockDialog({
   };
 
   const handleStockSelect = (stock: StockStoreType | null) => {
+    if (pendingRef.current) return;
+    if (needsFirstCategory) {
+      setFirstStock(stock);
+      setSearchInput(stock ? `${stock.id} ${stock.name}` : "");
+      setError("");
+      return;
+    }
     setSearchInput("");
-    if (!stock || pendingRef.current) return;
+    if (!stock) return;
 
     const before = [...draftIdsRef.current];
     if (before[0] === stock.id) return;
     void persistOrder(before, [stock.id, ...before.filter((id) => id !== stock.id)]);
+  };
+
+  const handleFirstAdd = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!firstStock || !categoryName.trim() || pendingRef.current) return;
+
+    pendingRef.current = true;
+    setPending(true);
+    setError("");
+    try {
+      await addCategory(categoryName, firstStock.id);
+      onClose();
+    } catch (cause) {
+      setError(t(cause instanceof Error && cause.message === "CATEGORY_NAME_DUPLICATE" ? "watchlist.errors.CATEGORY_NAME_DUPLICATE" : "watchlist.addFailed"));
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
   };
 
   const handleCatalogInputChange = (
@@ -327,6 +311,7 @@ export default function AddStockDialog({
     reason: AutocompleteInputChangeReason,
   ) => {
     setSearchInput(value);
+    if (needsFirstCategory && reason === "input") setFirstStock(null);
     if (reason === "input" || reason === "clear") {
       setCatalogOptionLimit(CATALOG_PAGE_SIZE);
     }
@@ -353,350 +338,87 @@ export default function AddStockDialog({
   };
 
   return (
-    <Dialog
+    <WatchlistDialog
       open={open}
-      onClose={pending ? undefined : resetAndClose}
-      fullScreen={fullScreen}
-      fullWidth
-      maxWidth="sm"
-      slotProps={{ paper: { sx: playfulDialogPaperSx } }}
+      onClose={resetAndClose}
+      busy={pending}
+      title={t(needsFirstCategory ? "watchlist.emptyNoStocksTitle" : "watchlist.manageStocks")}
+      description={needsFirstCategory ? t("watchlist.emptyNoCategoriesDescription") : t("watchlist.currentCategoryName", { name: activeCategoryName })}
     >
-      <DialogTitle component="div" sx={playfulDialogTitleSx}>
-        <Stack
-          direction="row"
-          alignItems="flex-start"
-          justifyContent="space-between"
-          spacing={1.5}
-        >
-          <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Stack
-              direction="row"
-              spacing={1}
-              alignItems="center"
-              sx={{ minWidth: 0 }}
-            >
-              <Box
-                aria-hidden="true"
-                sx={{
-                  width: 38,
-                  height: 38,
-                  flexShrink: 0,
-                  display: "grid",
-                  placeItems: "center",
-                  border: `2px solid ${playfulPalette.outline}`,
-                  borderRadius: WATCHLIST_RADIUS,
-                  bgcolor: playfulPalette.blue,
-                  boxShadow: `2px 2px 0 ${playfulPalette.outline}`,
-                }}
-              >
-                <SearchIcon fontSize="small" />
-              </Box>
-              <Typography
-                component="h2"
-                sx={{
-                  minWidth: 0,
-                  color: playfulPalette.ink,
-                  fontSize: { xs: "1.25rem", sm: "1.4rem" },
-                  fontWeight: 950,
-                  lineHeight: 1.15,
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {t("watchlist.manageStocks")}
-              </Typography>
-            </Stack>
-            <Stack
-              direction="row"
-              spacing={1}
-              alignItems="center"
-              sx={{ mt: 1, flexWrap: "wrap" }}
-            >
-              <Typography
-                component="span"
-                sx={{
-                  color: playfulPalette.muted,
-                  fontSize: "0.78rem",
-                  fontWeight: 700,
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {t("watchlist.currentCategoryName", {
-                  name: activeCategoryName,
-                })}
-              </Typography>
-              <Typography
-                component="span"
-                sx={{
-                  px: 0.9,
-                  py: 0.35,
-                  border: `1.5px solid ${playfulPalette.outline}`,
-                  borderRadius: WATCHLIST_RADIUS,
-                  bgcolor: playfulPalette.yellow,
-                  color: playfulPalette.ink,
-                  fontSize: "0.7rem",
-                  fontWeight: 900,
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {t("watchlist.stockCount", { count: currentStocks.length })}
-              </Typography>
-            </Stack>
-          </Box>
-          <IconButton
-            disabled={pending}
-            aria-label={t("watchlist.close")}
-            onClick={resetAndClose}
-            sx={{
-              ...playfulIconButtonSx(),
-              bgcolor: playfulPalette.yellow,
-              "&:hover": { bgcolor: playfulPalette.yellow },
-            }}
-          >
-            <CloseIcon aria-hidden="true" />
-          </IconButton>
-        </Stack>
-      </DialogTitle>
-      <DialogContent
-        sx={{
-          ...playfulDialogContentSx,
-          display: "flex",
-          flexDirection: "column",
-        }}
-        aria-busy={pending}
-      >
-        {error ? (
-          <Alert
-            severity="error"
-            role="alert"
-            sx={{
-              mb: 1.5,
-              flexShrink: 0,
-              border: `2px solid ${playfulPalette.outline}`,
-              borderRadius: WATCHLIST_RADIUS,
-              bgcolor: playfulPalette.dangerSoft,
-              color: playfulPalette.ink,
-              fontWeight: 750,
-            }}
-          >
-            {error}
-          </Alert>
-        ) : null}
-
-        {pending ? (
-          <Stack
-            direction="row"
-            spacing={0.75}
-            alignItems="center"
-            role="status"
-            aria-live="polite"
-            sx={{
-              mb: 1.25,
-              color: playfulPalette.blueDark,
-              fontSize: "0.78rem",
-              fontWeight: 850,
-            }}
-          >
-            <CircularProgress
-              size={15}
-              sx={{ color: playfulPalette.blueDark }}
-              aria-hidden="true"
-            />
+      <Stack spacing={5}>
+        {error && <Alert severity="error" role="alert">{error}</Alert>}
+        {pending && (
+          <Stack direction="row" spacing={2} alignItems="center" role="status" aria-live="polite" sx={{ color: palette.textMuted, fontSize: "0.8125rem" }}>
+            <CircularProgress size={14} aria-hidden="true" />
             {t("watchlist.saving")}
           </Stack>
-        ) : null}
+        )}
 
-        <Box
-          component="section"
-          aria-labelledby="search-add-stock-title"
-          sx={{
-            ...playfulPanelSx,
-            mt: 1.5,
-            flexShrink: 0,
-            bgcolor: "rgba(107, 183, 232, 0.20)",
-          }}
-        >
-          <Typography
-            id="search-add-stock-title"
-            component="h3"
-            sx={{
-              mb: 1.1,
-              color: playfulPalette.ink,
-              fontSize: "0.96rem",
-              fontWeight: 950,
-            }}
-          >
-            {t("watchlist.searchAddStock")}
-          </Typography>
+        <Box component="section" aria-labelledby={needsFirstCategory ? undefined : "search-add-stock-title"}>
+          {!needsFirstCategory && (
+            <Typography id="search-add-stock-title" component="h3" fontWeight={750} sx={{ mb: 2.5 }}>
+              {t("watchlist.searchAddStock")}
+            </Typography>
+          )}
           {menu.length === 0 ? (
-            <Stack
-              spacing={1}
-              alignItems="flex-start"
-              aria-live="polite"
-              sx={{ py: 0.25, minWidth: 0 }}
-            >
-              <Typography
-                component="p"
-                sx={{
-                  m: 0,
-                  color: playfulPalette.ink,
-                  fontWeight: 850,
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {t("watchlist.catalogUnavailableTitle")}
-              </Typography>
-              <Typography
-                component="p"
-                variant="body2"
-                sx={{
-                  m: 0,
-                  color: playfulPalette.muted,
-                  overflowWrap: "anywhere",
-                }}
-              >
-                {t("watchlist.catalogUnavailableDescription")}
-              </Typography>
+            <Stack spacing={2} alignItems="flex-start" aria-live="polite" sx={{ ...dialogPanelSx, p: 4 }}>
+              <Typography fontWeight={750}>{t("watchlist.catalogUnavailableTitle")}</Typography>
+              <Typography variant="body2" color="text.secondary">{t("watchlist.catalogUnavailableDescription")}</Typography>
+              {catalogFailed && <Alert severity="error">{t("watchlist.catalogUpdateFailed")}</Alert>}
               <Button
                 type="button"
+                variant="outlined"
                 disabled={pending || catalogUpdating}
                 aria-busy={pending || catalogUpdating}
                 onClick={() => void handleDownloadMenu()}
-                startIcon={
-                  catalogUpdating ? (
-                    <CircularProgress
-                      size={16}
-                      color="inherit"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <DownloadIcon aria-hidden="true" />
-                  )
-                }
-                sx={playfulButtonSx(playfulPalette.yellow)}
+                startIcon={catalogUpdating ? <CircularProgress size={16} color="inherit" aria-hidden="true" /> : <DownloadIcon aria-hidden="true" />}
+                sx={dialogButtonSx}
               >
-                {catalogUpdating
-                  ? t("settings.updating")
-                  : t("settings.updateStocks")}
+                {catalogUpdating ? t("settings.updating") : t("settings.updateStocks")}
               </Button>
             </Stack>
           ) : (
             <Autocomplete
               filterOptions={catalogFilter}
               options={options}
-              value={null}
+              value={needsFirstCategory ? firstStock : null}
+              clearOnBlur={!needsFirstCategory}
               inputValue={searchInput}
               disabled={pending}
               onInputChange={handleCatalogInputChange}
               onChange={(_, value) => handleStockSelect(value)}
-              getOptionLabel={(item) => `${item.id} ${item.name}`}
+              getOptionLabel={(item) => item.id + " " + item.name}
               isOptionEqualToValue={(option, value) => option.id === value.id}
               noOptionsText={t("watchlist.noStockMatches")}
               slotProps={{
                 paper: {
                   sx: {
-                    mt: 0.75,
-                    border: `2px solid ${playfulPalette.outline}`,
-                    borderRadius: WATCHLIST_RADIUS,
-                    bgcolor: playfulPalette.paper,
-                    color: playfulPalette.ink,
-                    boxShadow: `4px 5px 0 ${playfulPalette.outline}`,
-                    "& .MuiAutocomplete-noOptions": {
-                      color: playfulPalette.muted,
-                    },
-                    "& .MuiAutocomplete-option": {
-                      color: playfulPalette.ink,
-                    },
-                    "& .MuiAutocomplete-option.Mui-focused": {
-                      bgcolor: "rgba(107, 183, 232, 0.28)",
-                      boxShadow: `inset 0 0 0 2px ${playfulPalette.blueDark}`,
-                      color: playfulPalette.ink,
-                    },
-                    '& .MuiAutocomplete-option[aria-selected="true"]': {
-                      bgcolor: "rgba(201, 189, 242, 0.32)",
-                      color: playfulPalette.ink,
-                    },
+                    ...dialogPanelSx,
+                    mt: 1,
+                    bgcolor: palette.panel,
+                    backgroundImage: "none",
+                    color: palette.text,
+                    "& .MuiAutocomplete-noOptions": { color: palette.textMuted },
+                    "& .MuiAutocomplete-option.Mui-focused": { bgcolor: palette.focusTint },
                   },
                 },
-                listbox: {
-                  onScroll: handleCatalogScroll,
-                  sx: {
-                    color: playfulPalette.ink,
-                    "& .MuiAutocomplete-option": {
-                      color: playfulPalette.ink,
-                    },
-                    "& .MuiAutocomplete-option.Mui-focused": {
-                      bgcolor: "rgba(107, 183, 232, 0.28)",
-                      boxShadow: `inset 0 0 0 2px ${playfulPalette.blueDark}`,
-                      color: playfulPalette.ink,
-                    },
-                  },
-                },
+                listbox: { onScroll: handleCatalogScroll },
               }}
               renderOption={(props, option) => {
+                const { key, ...optionProps } = props;
                 const isCurrent = draftIds.includes(option.id);
                 return (
-                  <Box
-                    component="li"
-                    {...props}
-                    sx={{
-                      minHeight: 56,
-                      minWidth: 0,
-                      borderBottom: "1px solid rgba(25, 25, 25, 0.12)",
-                      borderRadius: WATCHLIST_RADIUS,
-                      color: playfulPalette.ink,
-                      "&:hover": { bgcolor: "rgba(107, 183, 232, 0.15)" },
-                      "&.Mui-focused": {
-                        bgcolor: "rgba(107, 183, 232, 0.28)",
-                        boxShadow: `inset 0 0 0 2px ${playfulPalette.blueDark}`,
-                      },
-                      '&[aria-selected="true"]': {
-                        bgcolor: "rgba(201, 189, 242, 0.32)",
-                      },
-                    }}
-                  >
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      alignItems="center"
-                      sx={{ width: "100%", minWidth: 0 }}
-                    >
-                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Typography
-                          fontWeight={900}
-                          sx={{
-                            overflowWrap: "anywhere",
-                            fontFamily:
-                              '"Roboto Mono", "SFMono-Regular", Consolas, monospace',
-                            fontVariantNumeric: "tabular-nums",
-                          }}
-                        >
-                          {option.id}
-                        </Typography>
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            color: playfulPalette.muted,
-                            overflowWrap: "anywhere",
-                          }}
-                        >
-                          {option.name}
-                        </Typography>
+                  <Box component="li" key={key} {...optionProps} sx={{ minHeight: 56, minWidth: 0, borderBottom: "1px solid " + palette.dividerSubtle }}>
+                    <Stack direction="row" alignItems="center" gap={3} sx={{ width: "100%", minWidth: 0 }}>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant="body2" fontWeight={750} sx={{ fontFamily: primitiveTokens.font.numeric, overflowWrap: "anywhere" }}>{option.id}</Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{option.name}</Typography>
                       </Box>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          flexShrink: 0,
-                          textAlign: "right",
-                          color: playfulPalette.blueDark,
-                          fontWeight: 900,
-                        }}
-                      >
-                        {t(
-                          isCurrent
-                            ? "watchlist.moveToTop"
-                            : "watchlist.addToCurrent",
-                        )}
-                      </Typography>
+                      {!needsFirstCategory && (
+                        <Typography variant="caption" sx={{ maxWidth: "45%", textAlign: "right", color: palette.focus, fontWeight: 700 }}>
+                          {t(isCurrent ? "watchlist.moveToTop" : "watchlist.addToCurrent")}
+                        </Typography>
+                      )}
                     </Stack>
                   </Box>
                 );
@@ -705,66 +427,46 @@ export default function AddStockDialog({
                 <TextField
                   {...params}
                   autoFocus
-                  label={t("watchlist.stockSearch")}
+                  label={t(needsFirstCategory ? "watchlist.searchStocks" : "watchlist.stockSearch")}
                   placeholder={t("watchlist.addStockPlaceholder")}
                   InputProps={{
                     ...params.InputProps,
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon aria-hidden="true" />
-                      </InputAdornment>
-                    ),
+                    startAdornment: <InputAdornment position="start"><SearchIcon aria-hidden="true" /></InputAdornment>,
                   }}
-                  sx={playfulFieldSx}
                 />
               )}
             />
           )}
         </Box>
 
-        <Box
-          component="section"
-          aria-labelledby="current-category-stocks-title"
-          sx={{
-            ...playfulPanelSx,
-            bgcolor: "rgba(168, 216, 184, 0.24)",
-            mt: 3,
-            display: "flex",
-            flexDirection: "column",
-            flex: 1,
-            minHeight: 0,
-          }}
-        >
-          <Typography
-            id="current-category-stocks-title"
-            component="h3"
-            sx={{
-              mb: 1,
-              flexShrink: 0,
-              color: playfulPalette.ink,
-              fontSize: "0.96rem",
-              fontWeight: 950,
-            }}
-          >
-            {t("watchlist.currentCategoryStocks")}
-          </Typography>
-          <Box
-            sx={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: "auto",
-              pr: 0.5,
-              pl: 0.25,
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
-            <Reorder.Group
-              axis="y"
-              values={draftIds}
-              onReorder={handleReorder}
-              style={{ listStyle: "none", margin: 0, padding: 0 }}
-            >
+        {needsFirstCategory && firstStock && (
+          <Stack component="form" spacing={3} onSubmit={(event) => void handleFirstAdd(event)}>
+            <TextField
+              autoFocus
+              required
+              fullWidth
+              label={t("watchlist.categoryName")}
+              value={categoryName}
+              onChange={(event) => setCategoryName(event.target.value)}
+              disabled={pending}
+            />
+            <Button type="submit" variant="contained" disabled={pending || !categoryName.trim()} sx={{ ...dialogButtonSx, alignSelf: "flex-end" }}>
+              {t("watchlist.createCategoryAndAdd")}
+            </Button>
+          </Stack>
+        )}
+
+        {!needsFirstCategory && <Box component="section" aria-labelledby="current-category-stocks-title" sx={{ ...dialogPanelSx, overflow: "hidden" }}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={2} sx={{ px: 4, py: 3, borderBottom: "1px solid " + palette.dividerSubtle }}>
+            <Typography id="current-category-stocks-title" component="h3" fontWeight={750}>
+              {t("watchlist.currentCategoryStocks")}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
+              {t("watchlist.stockCount", { count: currentStocks.length })}
+            </Typography>
+          </Stack>
+          <Box sx={{ "& li + li": { borderTop: "1px solid " + palette.dividerSubtle } }}>
+            <Reorder.Group axis="y" values={draftIds} onReorder={handleReorder} style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {currentStocks.map((stock) => (
                 <SortableStockRow
                   key={stock.id}
@@ -772,46 +474,21 @@ export default function AddStockDialog({
                   index={draftIds.indexOf(stock.id)}
                   total={currentStocks.length}
                   pending={pending}
-                  onRemove={(stockId) => void handleRemove(stockId)}
+                  onRemove={handleRemove}
                   onMove={handleMove}
                   onDragStart={handleDragStart}
                   onDragEnd={handleDragEnd}
                 />
               ))}
             </Reorder.Group>
-            {!currentStocks.length ? (
-              <Box
-                sx={{
-                  flex: 1,
-                  minHeight: 0,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  py: 3,
-                }}
-              >
-                <Typography
-                  sx={{
-                    color: playfulPalette.muted,
-                    fontWeight: 700,
-                    textAlign: "center",
-                    maxWidth: 280,
-                  }}
-                >
-                  {t("watchlist.currentCategoryEmpty")}
-                </Typography>
-              </Box>
-            ) : null}
           </Box>
-        </Box>
-      </DialogContent>
-    </Dialog>
+          {!currentStocks.length && <Typography variant="body2" color="text.secondary" sx={{ p: 4 }}>{t("watchlist.currentCategoryEmpty")}</Typography>}
+        </Box>}
+      </Stack>
+    </WatchlistDialog>
   );
 }
 
 function areIdsEqual(before: string[], next: string[]) {
-  return (
-    before.length === next.length &&
-    before.every((id, index) => id === next[index])
-  );
+  return before.length === next.length && before.every((id, index) => id === next[index]);
 }

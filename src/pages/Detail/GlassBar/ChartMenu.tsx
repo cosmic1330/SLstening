@@ -1,10 +1,10 @@
 import { semanticTokens } from "../../../theme";
-import { ExpandLess, ShowChart } from "@mui/icons-material";
+import { ExpandMore, ShowChart } from "@mui/icons-material";
 import { Button, Menu, MenuItem, Typography } from "@mui/material";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UrlTaPerdOptions } from "../../../types";
-import { CHART_CONFIG, getChartLabel } from "../constants/chartConfig";
+import { CHART_CONFIG, getChartLabel, getChartTitle } from "../constants/chartConfig";
 
 interface ChartMenuProps {
   current: number;
@@ -16,6 +16,7 @@ const ChartMenu: React.FC<ChartMenuProps> = ({ current, goToSlide, perd }) => {
   const { t } = useTranslation();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
+  const activeTitle = getChartTitle(CHART_CONFIG[current], t);
   const highlightedHorizon =
     perd === UrlTaPerdOptions.Hour ? "short" : "mediumLong";
 
@@ -31,23 +32,26 @@ const ChartMenu: React.FC<ChartMenuProps> = ({ current, goToSlide, perd }) => {
         aria-label={t("Pages.Detail.GlassBar.selectChart")}
         aria-haspopup="menu"
         aria-expanded={open}
+        title={activeTitle}
         startIcon={<ShowChart sx={{ fontSize: 17 }} />}
-        endIcon={<ExpandLess sx={{ fontSize: 15 }} />}
+        endIcon={<ExpandMore sx={{ fontSize: 15 }} />}
         sx={{
-          minWidth: 76,
-          maxWidth: 88,
-          height: 40,
-          px: 0.8,
-          color: "#fff",
-          border: "1px solid rgba(255,255,255,0.12)",
-          bgcolor: open ? "rgba(144,202,249,0.14)" : "rgba(255,255,255,0.05)",
+          minWidth: 0,
+          maxWidth: { xs: 216, sm: 290 },
+          height: 36,
+          px: 2,
+          color: semanticTokens.analysis.text,
+          border: "1px solid " + semanticTokens.analysis.border,
+          bgcolor: open ? semanticTokens.analysis.focusTint : semanticTokens.analysis.surfaceSubtle,
           textTransform: "none",
-          "& .MuiButton-startIcon": { mr: 0.45 },
-          "& .MuiButton-endIcon": { ml: 0.2 },
+          "&:hover": { bgcolor: semanticTokens.analysis.focusTint },
+          "& .MuiButton-startIcon, & .MuiButton-endIcon": { flexShrink: 0 },
+          "& .MuiButton-startIcon": { mr: 1.25 },
+          "& .MuiButton-endIcon": { ml: 1 },
         }}
       >
         <Typography variant="caption" fontWeight={750} noWrap>
-          {getChartLabel(CHART_CONFIG[current], t)}
+          {activeTitle}
         </Typography>
       </Button>
 
@@ -55,12 +59,12 @@ const ChartMenu: React.FC<ChartMenuProps> = ({ current, goToSlide, perd }) => {
         anchorEl={anchorEl}
         open={open}
         onClose={() => setAnchorEl(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "left" }}
-        transformOrigin={{ vertical: "bottom", horizontal: "left" }}
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        transformOrigin={{ vertical: "top", horizontal: "left" }}
         slotProps={{
           paper: {
             sx: {
-              mb: 1,
+              mt: 1,
               maxHeight: 360,
               minWidth: 190,
               bgcolor: "rgba(24,28,35,0.98)",

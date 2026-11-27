@@ -1,17 +1,14 @@
-import { Box, Card, CardActionArea, CardContent, styled } from "@mui/material";
-import { motion, MotionProps } from "framer-motion";
-import { ReactNode } from "react";
-import { WATCHLIST_RADIUS } from "./constants";
+import { Card, CardActionArea, CardContent, styled } from "@mui/material";
+import type { ReactNode } from "react";
+import { STOCK_CARD_RADIUS, stockBoxTokens } from "./constants";
 import { primitiveTokens, semanticTokens } from "../../theme";
 
-const MotionCard = motion(Card);
-
-const StyledCard = styled(MotionCard)(() => ({
+const StyledCard = styled(Card)({
   position: "relative",
-  background: semanticTokens.analysis.surface,
-  borderRadius: WATCHLIST_RADIUS,
-  border: `1px solid ${semanticTokens.analysis.borderSubtle}`,
-  boxShadow: primitiveTokens.shadow.panel,
+  background: stockBoxTokens.surface,
+  borderRadius: STOCK_CARD_RADIUS,
+  border: `1px solid ${stockBoxTokens.border}`,
+  boxShadow: "none",
   overflow: "hidden",
   height: "100%",
   minWidth: 0,
@@ -20,17 +17,15 @@ const StyledCard = styled(MotionCard)(() => ({
   flexDirection: "column",
   boxSizing: "border-box",
   fontFamily: primitiveTokens.font.ui,
-  transition: `border-color ${primitiveTokens.motion.duration.fast}ms ${primitiveTokens.motion.easing.standard}, box-shadow ${primitiveTokens.motion.duration.fast}ms ${primitiveTokens.motion.easing.standard}`,
+  transition: `border-color ${primitiveTokens.motion.duration.fast}ms ${primitiveTokens.motion.easing.standard}`,
   "&:hover": {
     borderColor: semanticTokens.analysis.focusBorder,
-    boxShadow: primitiveTokens.shadow.panel,
   },
   "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-}));
+});
 
-interface StockCardProps extends Pick<MotionProps, "initial" | "animate" | "whileHover"> {
+interface StockCardProps {
   ariaLabel: string;
-  cardGlow: string;
   isReady: boolean;
   onOpen: () => void;
   children: ReactNode;
@@ -39,24 +34,17 @@ interface StockCardProps extends Pick<MotionProps, "initial" | "animate" | "whil
 
 export default function StockCard({
   ariaLabel,
-  cardGlow,
   isReady,
   onOpen,
   children,
   footer,
-  initial,
-  animate,
-  whileHover,
 }: StockCardProps) {
   return (
-    <StyledCard initial={initial} animate={animate} whileHover={whileHover}>
-      <Box
-        aria-hidden="true"
-        sx={{ position: "absolute", inset: 0, background: cardGlow, pointerEvents: "none", zIndex: 0 }}
-      />
+    <StyledCard>
       <CardActionArea
         component="button"
         type="button"
+        disableRipple
         disabled={!isReady}
         aria-label={ariaLabel}
         onClick={onOpen}
@@ -66,8 +54,9 @@ export default function StockCard({
           zIndex: 1,
           width: "100%",
           height: "100%",
-          borderRadius: WATCHLIST_RADIUS,
+          borderRadius: STOCK_CARD_RADIUS,
           bgcolor: "transparent",
+          "& .MuiCardActionArea-focusHighlight": { display: "none" },
           "&:focus-visible": {
             outline: `3px solid ${semanticTokens.analysis.focus}`,
             outlineOffset: -3,
@@ -78,15 +67,16 @@ export default function StockCard({
         sx={{
           position: "relative",
           zIndex: 2,
-          p: 2,
+          p: { xs: 3, sm: 4 },
+          pb: 2,
+          display: "flex",
+          flexDirection: "column",
+          minHeight: 0,
           flex: 1,
           pointerEvents: "none",
           "& button, & [role='button'], & a": {
             pointerEvents: "auto",
-            position: "relative",
-            zIndex: 3,
           },
-          "&:last-child": { pb: 2 },
         }}
       >
         {children}

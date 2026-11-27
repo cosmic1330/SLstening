@@ -12,7 +12,7 @@ beforeEach(async () => {
 const props = {
   activeName: "Growth",
   stockCount: 2,
-  canAddStock: true,
+  showAddStock: true,
   query: "",
   onOpenPicker: vi.fn(),
   onOpenAdd: vi.fn(),
@@ -44,9 +44,9 @@ describe("WatchlistToolbar", () => {
     expect(props.onClearQuery).toHaveBeenCalledOnce();
   });
 
-  it("disables durable stock additions until a real category exists", () => {
-    render(<WatchlistToolbar {...props} canAddStock={false} />);
+  it("leaves the first-stock action to the empty state", () => {
+    render(<WatchlistToolbar {...props} showAddStock={false} />);
 
-    expect((screen.getByRole("button", { name: i18n.t("watchlist.addStock") }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: i18n.t("watchlist.addStock") })).toBeNull();
   });
 });

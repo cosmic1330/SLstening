@@ -1,46 +1,26 @@
-import { Box, Grid, Skeleton, Typography } from "@mui/material";
-import { styled } from "@mui/material/styles";
+import { Box, Skeleton, Stack, Typography } from "@mui/material";
 import { semanticTokens } from "../../theme";
-import { StockStoreType } from "../../types";
-import { WATCHLIST_RADIUS } from "./constants";
-
-const SkeletonCard = styled(Box)(({ theme }) => ({
-  backgroundColor: semanticTokens.analysis.surfaceGlass,
-  border: `1px solid ${semanticTokens.analysis.borderSubtle}`,
-  padding: theme.spacing(2),
-  borderRadius: WATCHLIST_RADIUS,
-  color: semanticTokens.analysis.text,
-  minWidth: 0,
-  height: "100%",
-  boxSizing: "border-box",
-  display: "flex",
-  flexDirection: "column",
-  justifyContent: "space-between",
-}));
+import type { StockStoreType } from "../../types";
+import { STOCK_CARD_CHART_HEIGHT, STOCK_CARD_RADIUS, stockBoxTokens } from "./constants";
 
 export default function StockCardSkeleton({ stock }: { stock: StockStoreType }) {
-  const skeleton = semanticTokens.analysis.surfaceSubtle;
-  const secondarySkeleton = semanticTokens.analysis.inset;
   return (
-    <SkeletonCard>
-      <Box>
-        <Grid container alignItems="center" spacing={1} mb={2}>
-          <Grid size={5}><Skeleton animation={false} variant="rectangular" width="100%" height={40} sx={{ bgcolor: skeleton, borderRadius: WATCHLIST_RADIUS }} /></Grid>
-          <Grid size={7}><Skeleton animation={false} variant="text" width="60%" height={24} sx={{ bgcolor: skeleton, borderRadius: WATCHLIST_RADIUS }} /></Grid>
-        </Grid>
-        <Grid container spacing={1} mb={2}>
-          {Array.from({ length: 4 }).map((_, index) => (
-            <Grid size={6} key={index}>
-              <Skeleton animation={false} variant="text" width="40%" sx={{ bgcolor: secondarySkeleton, borderRadius: WATCHLIST_RADIUS }} />
-              <Skeleton animation={false} variant="text" width="80%" height={32} sx={{ bgcolor: skeleton, borderRadius: WATCHLIST_RADIUS }} />
-            </Grid>
-          ))}
-        </Grid>
+    <Stack sx={{ height: "100%", border: "1px solid " + stockBoxTokens.border, borderRadius: STOCK_CARD_RADIUS, bgcolor: stockBoxTokens.surface, overflow: "hidden" }}>
+      <Stack spacing={2} sx={{ px: { xs: 3, sm: 4 }, pt: { xs: 3, sm: 4 }, pb: 2, flex: 1 }}>
+        <Box>
+          <Typography noWrap sx={{ fontSize: "1.0625rem", fontWeight: 750, lineHeight: 1.3, color: stockBoxTokens.text }}>{stock.name}</Typography>
+          <Typography variant="caption" sx={{ color: stockBoxTokens.textMuted }}>{stock.id} · {stock.type}</Typography>
+        </Box>
+        <Skeleton animation={false} variant="rounded" width="36%" height={30} sx={{ bgcolor: semanticTokens.analysis.surfaceSubtle }} />
+        <Box sx={{ flex: 1 }} />
+        <Skeleton animation={false} variant="text" width="24%" height={16} sx={{ bgcolor: semanticTokens.analysis.surfaceSubtle }} />
+        <Skeleton animation={false} variant="rounded" height={STOCK_CARD_CHART_HEIGHT} sx={{ bgcolor: semanticTokens.analysis.surfaceSubtle }} />
+      </Stack>
+      <Box sx={{ px: { xs: 3, sm: 4 }, py: 2, display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 2, bgcolor: semanticTokens.analysis.panelMuted, borderTop: "1px solid " + semanticTokens.analysis.dividerSubtle }}>
+        {[0, 1, 2, 3].map((index) => (
+          <Skeleton key={index} animation={false} variant="text" width="72%" height={38} sx={{ bgcolor: semanticTokens.analysis.surfaceSubtle }} />
+        ))}
       </Box>
-      <Box>
-        <Skeleton animation={false} variant="rectangular" width="100%" height={60} sx={{ bgcolor: secondarySkeleton, borderRadius: WATCHLIST_RADIUS }} />
-        <Typography variant="caption" sx={{ color: semanticTokens.analysis.textMuted, display: "block", textAlign: "center", mt: 1, fontWeight: 600 }}>{stock.id} {stock.name}</Typography>
-      </Box>
-    </SkeletonCard>
+    </Stack>
   );
 }

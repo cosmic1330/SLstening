@@ -3,6 +3,7 @@ import { Mode } from "@ch20026103/anysis/dist/esm/stockSkills/utils/dateFormat";
 import { Box, Typography } from "@mui/material";
 import { useMemo } from "react";
 import {
+  CartesianGrid,
   ComposedChart,
   Customized,
   Line,
@@ -17,6 +18,8 @@ import BaseCandlestickRectangle from "../../components/RechartCustoms/BaseCandle
 import useIndicatorSettings from "../../hooks/useIndicatorSettings";
 import { DealTableType } from "../../types";
 import { calculateIndicators } from "../../utils/indicatorUtils";
+import { semanticTokens } from "../../theme";
+import { compactPriceScale } from "./compactPriceScale";
 
 // 自訂 Tooltip 元件，顯示 t 及所有 payload
 function MakChartTooltip({ active, payload }: TooltipProps<number, string>) {
@@ -47,6 +50,7 @@ export default function MakChart({
   height = 120,
   count = 60,
   hideTooltip = false,
+  showPriceScale = false,
 }: {
   deals: {
     data: (Omit<DealTableType, "stock_id" | "t"> & { t: number })[];
@@ -56,6 +60,7 @@ export default function MakChart({
   height?: number;
   count?: number;
   hideTooltip?: boolean;
+  showPriceScale?: boolean;
 }) {
   const { settings } = useIndicatorSettings();
   const data = useMemo(() => {
@@ -67,7 +72,8 @@ export default function MakChart({
       <ResponsiveContainer>
         <ComposedChart data={data}>
           <XAxis hide />
-          <YAxis domain={["dataMin", "dataMax"]} hide />
+          <YAxis domain={showPriceScale ? ["auto", "auto"] : ["dataMin", "dataMax"]} hide={!showPriceScale} {...(showPriceScale ? compactPriceScale : {})} />
+          {showPriceScale && <CartesianGrid vertical={false} stroke={semanticTokens.analysis.dividerSubtle} />}
           <ZAxis type="number" range={[10]} />
           {!hideTooltip && (
             <Tooltip offset={50} content={<MakChartTooltip />} />
@@ -104,7 +110,7 @@ export default function MakChart({
             activeDot={false}
             legendType="none"
           />
-          <Customized component={BaseCandlestickRectangle} />
+          <Customized component={BaseCandlestickRectangle} {...(showPriceScale ? { upColor: semanticTokens.market.gain, downColor: semanticTokens.market.loss } : {})} />
           <Line
             dataKey="ma5"
             stroke="#589bf3"

@@ -32,7 +32,7 @@ Authentication state is not the same as authorization. Future authorization must
 
 `RequireAuth` protects application routes. `RedirectAuthenticated` keeps signed-in users out of login and registration screens. Intended destinations must pass the navigation helper, which accepts safe internal paths and rejects protocol-relative paths and auth-loop destinations.
 
-The authenticated Home shell has four bottom-navigation destinations: watchlist (`/dashboard`), market (`/dashboard/market`), MCP (`/dashboard/mcp`), and settings (`/dashboard/setting`). The MCP item includes a non-color status label and dot derived from the shared in-memory `mcp.store`: unavailable when the local gateway is absent, ready when it is available without a successful authenticated request in the last 60 seconds, and active when such activity is recent. BottomBar owns the immediate refresh and five-second polling lifecycle; the MCP page renders setup instructions and generated stdio configurations without exposing the bearer token.
+The authenticated Home shell offers four destinations in a sidebar on wide windows and in a bottom bar on narrower windows. The destinations are watchlist (`/dashboard`), market (`/dashboard/market`), MCP (`/dashboard/mcp`), and settings (`/dashboard/setting`). The MCP item includes a status label and a dot from the shared in-memory `mcp.store`. The status is unavailable when the local gateway is absent, ready when it is available without a successful authenticated request in the last 60 seconds, and active when such activity is recent. BottomBar owns the immediate refresh and five-second polling lifecycle. The MCP page renders setup instructions and generated stdio configurations without exposing the bearer token.
 
 ## Authorization Caveat
 

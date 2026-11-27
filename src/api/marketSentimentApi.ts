@@ -8,6 +8,7 @@ export type StockMarketImpact = "bearish" | "bullish" | "neutral";
 
 export interface ExchangeRatePoint {
   date: string;
+  observedAt: string | null;
   rate: number;
   rating: string | null;
   trend: TwdTrend | null;
@@ -23,13 +24,13 @@ export interface ExchangeRatePoint {
 export async function getUsdTwdExchangeRateHistory(): Promise<ExchangeRatePoint[]> {
   const { data, error } = await supabase
     .from("market_sentiment")
-    .select("data_date,score,rating,indicators,raw_data")
+    .select("data_date,observed_at,score,rating,indicators,raw_data")
     .eq("source", USD_TWD_EXCHANGE_RATE_SOURCE)
     .order("data_date", { ascending: false })
     .limit(14);
 
   if (error) throw error;
-  return ((data ?? []) as { data_date: unknown; score: unknown; rating: unknown; indicators: unknown; raw_data: unknown }[]).flatMap((row) => {
+  return ((data ?? []) as { data_date: unknown; observed_at: unknown; score: unknown; rating: unknown; indicators: unknown; raw_data: unknown }[]).flatMap((row) => {
     if (typeof row.data_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(row.data_date)) return [];
     const date = new Date(`${row.data_date}T00:00:00Z`);
     if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== row.data_date) return [];
@@ -48,8 +49,11 @@ export async function getUsdTwdExchangeRateHistory(): Promise<ExchangeRatePoint[
       ? Number(indicators.trend_window_days) : Number.NaN;
     const rawChangePercent = typeof rawData.fourteen_day_change_percent === "number" || (typeof rawData.fourteen_day_change_percent === "string" && rawData.fourteen_day_change_percent.trim() !== "")
       ? Number(rawData.fourteen_day_change_percent) : Number.NaN;
+    const observedAt = typeof row.observed_at === "string" && Number.isFinite(Date.parse(row.observed_at))
+      ? row.observed_at : null;
     return [{
       date: row.data_date,
+      observedAt,
       rate,
       rating: typeof row.rating === "string" ? row.rating : null,
       trend,

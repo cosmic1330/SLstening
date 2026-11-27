@@ -1,15 +1,9 @@
 import useIndicatorSettings from "../../../hooks/useIndicatorSettings";
 import { Box, Button, styled, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import { primitiveTokens, semanticTokens } from "../../../theme";
 
-const indicatorPalette = {
-  ink: "#171717",
-  muted: "#6D625D",
-  outline: "#191919",
-  blue: "#6BB7E8",
-  yellow: "#F3D36D",
-  white: "#FFFFFF",
-} as const;
+const palette = semanticTokens.analysis;
 
 const SettingGridItem = styled(Box)({
   display: "flex",
@@ -19,19 +13,16 @@ const SettingGridItem = styled(Box)({
   minWidth: 0,
   minHeight: 74,
   padding: "10px 11px",
-  border: "2px solid rgba(25, 25, 25, 0.16)",
-  borderRadius: 16,
-  backgroundColor: "rgba(107, 183, 232, 0.12)",
-  transition: "background-color 200ms ease, transform 200ms ease",
+  border: "1px solid " + palette.border,
+  borderRadius: 10,
+  backgroundColor: palette.panelMuted,
+  transition: "background-color 150ms ease",
   "&:hover": {
-    backgroundColor: "rgba(107, 183, 232, 0.22)",
-    transform: "translateY(-1px)",
+    backgroundColor: palette.surfaceSubtle,
   },
   "&:focus-within": {
-    borderColor: indicatorPalette.outline,
-    outline: `3px solid ${indicatorPalette.blue}`,
-    outlineOffset: 2,
-    backgroundColor: "rgba(107, 183, 232, 0.26)",
+    borderColor: palette.focus,
+    backgroundColor: palette.focusTint,
   },
   "@media (prefers-reduced-motion: reduce)": {
     transition: "none",
@@ -46,45 +37,32 @@ const StyledInput = styled("input")({
   padding: "2px 0",
   background: "transparent",
   border: "none",
-  color: indicatorPalette.ink,
-  fontFamily: '"Roboto Mono", "SFMono-Regular", Consolas, monospace',
+  color: palette.text,
+  fontFamily: primitiveTokens.font.numeric,
   fontSize: "1.08rem",
   fontVariantNumeric: "tabular-nums",
-  fontWeight: 900,
+  fontWeight: 750,
   lineHeight: 1.2,
   outline: "none",
   "&::-webkit-inner-spin-button, &::-webkit-outer-spin-button": {
     appearance: "none",
     margin: 0,
   },
-  "&:focus-visible": {
-    outline: `2px solid ${indicatorPalette.outline}`,
-    outlineOffset: 3,
-    borderRadius: 4,
-  },
 });
 
 const ResetButton = styled(Button)({
   minHeight: 44,
   padding: "7px 12px",
-  border: `2px solid ${indicatorPalette.outline}`,
-  borderRadius: 13,
-  backgroundColor: indicatorPalette.yellow,
-  boxShadow: "3px 3px 0 rgba(25, 25, 25, 0.92)",
-  color: indicatorPalette.ink,
+  borderColor: palette.border,
+  borderRadius: 10,
+  color: palette.text,
   fontSize: "0.76rem",
-  fontWeight: 900,
+  fontWeight: 750,
   lineHeight: 1.15,
   textTransform: "none",
-  transition: "transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease",
   "&:hover": {
-    backgroundColor: "#EBC85A",
-    boxShadow: "2px 2px 0 rgba(25, 25, 25, 0.92)",
-    transform: "translate(1px, 1px)",
-  },
-  "&:focus-visible": {
-    outline: `3px solid ${indicatorPalette.blue}`,
-    outlineOffset: 3,
+    borderColor: palette.focusBorder,
+    backgroundColor: palette.focusTint,
   },
   "@media (prefers-reduced-motion: reduce)": {
     transition: "none",
@@ -119,14 +97,14 @@ export default function IndicatorSettingsSection() {
     <Box component="section" aria-labelledby="indicator-settings-heading">
       <Box sx={{ display: "flex", alignItems: { xs: "flex-start", sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 1.25, flexWrap: "wrap" }}>
         <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography id="indicator-settings-heading" component="h3" sx={{ color: indicatorPalette.ink, fontSize: "0.92rem", fontWeight: 950, lineHeight: 1.2 }}>
+          <Typography id="indicator-settings-heading" component="h3" sx={{ color: palette.text, fontSize: "0.92rem", fontWeight: 750, lineHeight: 1.2 }}>
             {t("settings.indicatorControls")}
           </Typography>
-          <Typography id="indicator-settings-help" component="p" sx={{ mt: 0.4, color: indicatorPalette.muted, fontSize: "0.75rem", fontWeight: 600, lineHeight: 1.4 }}>
+          <Typography id="indicator-settings-help" component="p" sx={{ mt: 1, color: palette.textMuted, fontSize: "0.75rem", lineHeight: 1.4 }}>
             {t("settings.indicatorHelp")}
           </Typography>
         </Box>
-        <ResetButton type="button" onClick={resetSettings} aria-describedby="indicator-settings-help">
+        <ResetButton type="button" variant="outlined" onClick={resetSettings} aria-describedby="indicator-settings-help">
           {t("settings.resetIndicators")}
         </ResetButton>
       </Box>
@@ -140,7 +118,7 @@ export default function IndicatorSettingsSection() {
             md: "repeat(4, minmax(0, 1fr))",
             lg: "repeat(5, minmax(0, 1fr))",
           },
-          gap: { xs: 0.9, sm: 1.1 },
+          gap: 2,
         }}
       >
         {settingItems.map((item) => (
@@ -150,9 +128,9 @@ export default function IndicatorSettingsSection() {
               htmlFor={`indicator-${item}`}
               sx={{
                 minWidth: 0,
-                color: indicatorPalette.muted,
-                fontSize: { xs: "0.64rem", sm: "0.68rem" },
-                fontWeight: 900,
+                color: palette.textMuted,
+                fontSize: "0.75rem",
+                fontWeight: 650,
                 letterSpacing: "0.02em",
                 lineHeight: 1.25,
                 overflowWrap: "anywhere",

@@ -32,6 +32,20 @@ SLstening 是台股／美股監控與技術分析桌面應用。`src/` 使用 Re
 - [Agent 整合](docs/agent-setup.md)：本機 MCP gateway、bridge 與用戶端設定。
 - [PhoneApp 同步](docs/phoneapp-sync.md)：Google Apps Script 部署與雲端資料契約。
 
+## Agent skills
+
+### Issue tracker
+
+待辦與規格使用 GitHub Issues。建立、查閱或更新票單時，讀取 [Issue tracker](docs/agents/issue-tracker.md)。
+
+### Triage labels
+
+分類 GitHub 待辦時，讀取 [Triage labels](docs/agents/triage-labels.md)。
+
+### Domain docs
+
+專案採 single-context。探索領域術語或架構決策前，讀取 [Domain docs](docs/agents/domain.md)。
+
 ## 實作原則
 
 - Keep things in one function unless composable or reusable

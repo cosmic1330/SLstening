@@ -1,6 +1,7 @@
 import { Box, Grid } from "@mui/material";
 import { memo } from "react";
 import { StockStoreType } from "../../types";
+import { WATCHLIST_GRID_GAP } from "../StockBox/constants";
 import LazyStockBox from "../StockBox/LazyStockBox";
 
 export interface StockGridRowData {
@@ -30,7 +31,11 @@ function StockGridRow({ index, style, data }: StockGridRowProps) {
 
   return (
     <Box style={style}>
-      <Grid container spacing={1} sx={{ px: 1, py: 1, height: "100%", boxSizing: "border-box" }}>
+      <Grid
+        container
+        spacing={WATCHLIST_GRID_GAP + "px"}
+        sx={{ px: { xs: 3, sm: 5, lg: 7 }, py: WATCHLIST_GRID_GAP / 2 + "px", height: "100%", boxSizing: "border-box" }}
+      >
         {rowStocks.map((stock) => (
           <Grid size={12 / columns} key={stock.id} sx={{ height: "100%", boxSizing: "border-box", minWidth: 0 }}>
             {renderItem ? renderItem(stock) : <LazyStockBox stock={stock} />}

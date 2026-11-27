@@ -101,6 +101,17 @@ export async function resetNativeIndicatorSettings(expectedEpoch: number): Promi
   return invoke<IndicatorSettings>("account_reset_indicator_settings", { expectedEpoch });
 }
 
+export type AgentTask = "connection" | "watchlist" | "quotes" | "history" | "indicators" | "chip" | "analysis"
+  | "market" | "editWatchlist" | "editCategories" | "editIndicators";
+
+export interface AgentClientActivity {
+  id: string;
+  name: string | null;
+  activeTask: AgentTask | null;
+  runningCount: number;
+  lastTask: { task: AgentTask; finishedAt: number; succeeded: boolean } | null;
+}
+
 export interface AgentGatewayConfig {
   available: boolean;
   endpoint: string;
@@ -109,6 +120,7 @@ export interface AgentGatewayConfig {
   protocolVersion: string;
   error: string | null;
   lastClientActivityAt: number | null;
+  clients?: AgentClientActivity[];
 }
 
 export async function getAgentGatewayConfig(): Promise<AgentGatewayConfig | null> {

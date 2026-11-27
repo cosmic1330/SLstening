@@ -1,5 +1,6 @@
 mod account;
 mod agent_gateway;
+mod agent_presence;
 mod commands;
 mod csv_processor;
 mod diagnostics;

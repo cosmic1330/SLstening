@@ -31,8 +31,8 @@ export default function useDetailWebviewWindow({
       const webview = new WebviewWindow("detail", {
         title: `${id} ${name} (${group})`,
         url: `/detail/${id}`,
-        width: 700,
-        height: 500,
+        width: 960,
+        height: 680,
       });
       webview.once("tauri://created", function () {});
       webview.once("tauri://error", function (e) {

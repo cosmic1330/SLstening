@@ -7,7 +7,6 @@ const renderCard = (isReady: boolean, onOpen = vi.fn(), onRetry = vi.fn()) => {
   render(
     <StockCard
       ariaLabel="Open stock 2330"
-      cardGlow="none"
       isReady={isReady}
       onOpen={onOpen}
       footer={<button type="button" onClick={onRetry}>Retry</button>}

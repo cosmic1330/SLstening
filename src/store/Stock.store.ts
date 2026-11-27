@@ -832,7 +832,7 @@ interface StocksState {
   remove: (id: string) => Promise<void>;
   removeStocks: (ids: string[]) => Promise<void>;
   removeSupabaseWatchStock: (id: string) => Promise<void>;
-  addCategory: (name: string) => Promise<void>;
+  addCategory: (name: string, initialStockId?: string) => Promise<void>;
   removeCategory: (id: string) => Promise<void>;
   renameCategory: (id: string, name: string) => Promise<void>;
   addStockToCategory: (categoryId: string, stockId: string) => Promise<void>;
@@ -1443,13 +1443,21 @@ const useStocksStore = create<StocksState>((set, get) => ({
     if (error) throw error;
   },
 
-  addCategory: (name) => enqueueMutation(get, async () => {
+  addCategory: (name, initialStockId) => enqueueMutation(get, async () => {
+    const current = get();
     const trimmed = name.trim();
     if (!trimmed) throw new Error("CATEGORY_NAME_REQUIRED");
-    if (get().categories.some((category) => category.name.trim().toLocaleLowerCase() === trimmed.toLocaleLowerCase())) throw new Error("CATEGORY_NAME_DUPLICATE");
-    const current = get();
-    const category = { id: randomIdentifier("group"), name: trimmed, stockIds: [] };
-    await commitSnapshot(get, set, accountSnapshotFrom({ ...current, categories: [...current.categories, category], activeCategoryId: current.activeCategoryId || category.id }));
+    if (current.categories.some((category) => category.name.trim().toLocaleLowerCase() === trimmed.toLocaleLowerCase())) throw new Error("CATEGORY_NAME_DUPLICATE");
+    const existing = current.stocks.find((item) => item.id === initialStockId);
+    const stock = current.menu.find((item) => item.id === initialStockId) ?? existing;
+    if (initialStockId !== undefined && !stock) throw new Error("STOCK_NOT_FOUND");
+    const category = { id: randomIdentifier("group"), name: trimmed, stockIds: stock ? [stock.id] : [] };
+    await commitSnapshot(get, set, accountSnapshotFrom({
+      ...current,
+      stocks: stock && !existing ? [...current.stocks, stock] : current.stocks,
+      categories: [...current.categories, category],
+      activeCategoryId: current.activeCategoryId || category.id,
+    }));
   }),
   removeCategory: (id) => enqueueMutation(get, async () => {
     const current = get();

@@ -15,6 +15,8 @@ status: stable
 5. Components select only the symbol data they need and render freshness/loading/error states without persisting the tick stream.
 6. One-shot detail data uses `get_market_data`; chip data uses the separate `get_chip_data` command and its own cache path.
 
+The watchlist, market indices, and detail charts share the same status for closed sessions, stale open-market data, and refresh failures. If a refresh fails after a successful request, the chart keeps the previous data and shows the last successful update time when available.
+
 ## Contract Boundaries
 
 - `subscribe_stock`, `unsubscribe_stock`, `get_market_data`, `get_chip_data`, `market-update`, and `api-blocked` are cross-language contracts.

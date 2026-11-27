@@ -75,6 +75,7 @@ describe("CategoryManageDialog", () => {
   it("shows the manager heading and actions for every real category", () => {
     renderDialog();
 
+    expect(screen.getByRole("dialog", { name: "Manage categories" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Manage categories" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Categories" })).toBeTruthy();
     expect(screen.queryByText(/default watchlist/i)).toBeNull();
@@ -84,12 +85,12 @@ describe("CategoryManageDialog", () => {
     expect(screen.getByRole("button", { name: "Delete Alpha" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reorder Alpha" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Move Alpha up" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Move Alpha down" })).toBeNull();
   });
 
-  it("closes immediately from the header Save when no order draft changed", async () => {
+  it("closes immediately from Save when no order draft changed", async () => {
     const onClose = vi.fn();
     renderDialog(onClose);
 
@@ -100,7 +101,7 @@ describe("CategoryManageDialog", () => {
     expect(storeState.reorderPinnedCategories).not.toHaveBeenCalled();
   });
 
-  it("adds a category through the sticker editor", async () => {
+  it("adds a category through the inline editor", async () => {
     renderDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "New category" }));
@@ -110,7 +111,7 @@ describe("CategoryManageDialog", () => {
     await waitFor(() => expect(storeState.addCategory).toHaveBeenCalledWith("Momentum"));
   });
 
-  it("renames a category through the sticker editor", async () => {
+  it("renames a category through the inline editor", async () => {
     renderDialog();
 
     fireEvent.click(screen.getByRole("button", { name: "Rename Alpha" }));

@@ -1,23 +1,28 @@
 import { Box } from "@mui/material";
 import { Outlet } from "react-router";
+import { semanticTokens } from "../../theme";
 import BottomBar from "./layout/BottomBar";
-import { BOTTOM_BAR_CONTENT_CLEARANCE } from "./layout/constants";
 
 function Home() {
   return (
-    <Box sx={{ width: "100%", height: "100dvh", overflow: "hidden" }}>
+    <Box
+      sx={{
+        height: "100dvh",
+        display: "grid",
+        gridTemplateAreas: { xs: '"content" "navigation"', md: '"navigation content"' },
+        gridTemplateRows: { xs: "minmax(0, 1fr) auto", md: "minmax(0, 1fr)" },
+        gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "auto minmax(0, 1fr)" },
+        overflow: "hidden",
+        bgcolor: semanticTokens.analysis.canvas,
+      }}
+    >
+      <BottomBar />
       <Box
         component="main"
-        sx={{
-          width: "100%",
-          height: `calc(100dvh - ${BOTTOM_BAR_CONTENT_CLEARANCE})`,
-          minHeight: 0,
-          overflow: "hidden",
-        }}
+        sx={{ gridArea: "content", overflow: "hidden" }}
       >
         <Outlet />
       </Box>
-      <BottomBar />
     </Box>
   );
 }

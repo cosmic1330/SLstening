@@ -10,7 +10,7 @@ const baseProps = {
   percent: 1,
   change: 200,
   mainColor: "#ff5252",
-  marketSession: "open" as const,
+  state: { phase: "ready", freshness: "fresh", isRefreshing: false, marketSession: "open" } as const,
   ariaLabel: "Open TAIEX",
   containerRef: createRef<HTMLDivElement>(),
 };
@@ -56,11 +56,11 @@ describe("MarketIndexItemLayout", () => {
     expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
   });
 
-  it("shows a closed badge before the market name only while the market is closed", () => {
+  it("shows the shared market status once and updates it as conditions change", () => {
     const view = render(
       <MarketIndexItemLayout
         {...baseProps}
-        marketSession="closed"
+        state={{ ...baseProps.state, marketSession: "closed" }}
         onClick={vi.fn()}
         primaryActionEnabled
       >
@@ -68,20 +68,19 @@ describe("MarketIndexItemLayout", () => {
       </MarketIndexItemLayout>,
     );
 
-    const badge = screen.getByText("Closed");
-    const name = screen.getByText("TAIEX");
-    expect(badge.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Market closed")).toBeTruthy();
 
     view.rerender(
       <MarketIndexItemLayout
         {...baseProps}
-        marketSession="open"
+        state={{ ...baseProps.state, freshness: "stale" }}
         onClick={vi.fn()}
         primaryActionEnabled
       >
         <div />
       </MarketIndexItemLayout>,
     );
-    expect(screen.queryByText("Closed")).toBeNull();
+    expect(screen.queryByText("Market closed")).toBeNull();
+    expect(screen.getByText("Delayed market data")).toBeTruthy();
   });
 });

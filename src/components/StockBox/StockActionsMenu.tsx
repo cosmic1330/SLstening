@@ -40,14 +40,15 @@ export default function StockActionsMenu({ stock, name, canDelete, onRemove, onD
         aria-expanded={anchorEl ? "true" : undefined}
         onClick={(event) => { stop(event); setAnchorEl(event.currentTarget); }}
         sx={{
-          minWidth: 44,
-          minHeight: 44,
-          color: semanticTokens.analysis.text,
+          width: 36,
+          height: 36,
+          color: semanticTokens.analysis.textMuted,
           borderRadius: WATCHLIST_RADIUS,
+          "&:hover": { color: semanticTokens.analysis.text, bgcolor: semanticTokens.analysis.surfaceSubtle },
           "&:focus-visible": { outline: `2px solid ${semanticTokens.analysis.focus}`, outlineOffset: 2 },
         }}
       >
-        <MoreVertIcon />
+        <MoreVertIcon fontSize="small" />
         </IconButton>
       </Tooltip>
       <Menu

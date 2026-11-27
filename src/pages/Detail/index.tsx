@@ -23,7 +23,13 @@ import { analysisTheme, semanticTokens } from "../../theme";
 import MarketDataStatus from "../../components/MarketDataStatus";
 import { deriveMarketResourceState } from "../../utils/marketResourceState";
 import { useFreshnessNow, useMarketSession } from "../../hooks/useMarketSession";
+import { HISTORY_REFRESH_INTERVAL_MS } from "../../hooks/useConditionalDeals";
+import useStocksStore from "../../store/Stock.store";
+import DetailQuoteHeader from "./DetailQuoteHeader";
 import GlassBar from "./GlassBar";
+import { CHART_CONFIG, getChartTitle } from "./constants/chartConfig";
+import { carouselOwnsEvent, cycleDetailPeriod, shouldHandleDetailShortcut } from "./interaction";
+import { shouldShowDetailFreshness } from "./detailFreshness";
 const DocModal = React.lazy(() => import("../../components/DocModal"));
 
 function DocModalLoading({ onClose }: { onClose: () => void }) {
@@ -56,24 +62,15 @@ function DocModalLoading({ onClose }: { onClose: () => void }) {
   );
 }
 const PageContainer = styled(Box)`
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100dvh;
   overflow: hidden;
   position: relative;
   display: flex;
   flex-direction: column;
   background-color: ${semanticTokens.analysis.canvas};
-  background-image:
-    radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
-    radial-gradient(at 50% 0%, hsla(225, 39%, 25%, 1) 0, transparent 50%),
-    radial-gradient(at 100% 0%, hsla(339, 49%, 25%, 1) 0, transparent 50%),
-    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23noiseFilter)' opacity='0.04'/%3E%3C/svg%3E");
-  background-size:
-    100% 100%,
-    100% 100%,
-    100% 100%,
-    200px 200px;
-  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  color: ${semanticTokens.analysis.text};
+  color-scheme: dark;
 `;
 
 const ChartViewport = styled(Box)`
@@ -81,12 +78,11 @@ const ChartViewport = styled(Box)`
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  &:focus-visible {
+    outline: 2px solid ${semanticTokens.analysis.focus};
+    outline-offset: -2px;
+  }
 `;
-
-import { CHART_CONFIG } from "./constants/chartConfig";
-import { getChartTitle } from "./constants/chartConfig";
-import { carouselOwnsEvent, cycleDetailPeriod, shouldHandleDetailShortcut } from "./interaction";
-import { shouldShowDetailFreshness } from "./detailFreshness";
 
 const FullscreenVerticalCarousel: React.FC = () => {
   const [current, setCurrent] = useState(0);
@@ -97,6 +93,10 @@ const FullscreenVerticalCarousel: React.FC = () => {
       UrlTaPerdOptions.Hour,
   );
   const { id } = useParams();
+  const catalogName = useStocksStore((state) =>
+    state.stocks.find((stock) => stock.id === id)?.name ??
+    state.menu.find((stock) => stock.id === id)?.name,
+  );
   const marketSession = useMarketSession(id ?? "");
   const [historySuccess, setHistorySuccess] = useState<{ key: string; updatedAt: number } | null>(null);
   // Shared zoom and pan state
@@ -259,8 +259,8 @@ const FullscreenVerticalCarousel: React.FC = () => {
     });
   }, [historyData, perd]);
   const historyUpdatedAt = historySuccess?.key === historyKey ? historySuccess.updatedAt : undefined;
-  const now = useFreshnessNow(historyUpdatedAt, 30_000, marketSession);
-  const historyState = useMemo(() => deriveMarketResourceState({ enabled: Boolean(id && perd), hasData: deals.length > 0, resolved: historyData !== undefined, isLoading, isValidating, error, updatedAt: historyUpdatedAt, marketSession, staleAfterMs: 30_000, now }), [id, perd, deals.length, historyData, isLoading, isValidating, error, historyUpdatedAt, marketSession, now]);
+  const now = useFreshnessNow(historyUpdatedAt, HISTORY_REFRESH_INTERVAL_MS, marketSession);
+  const historyState = useMemo(() => deriveMarketResourceState({ enabled: Boolean(id && perd), hasData: deals.length > 0, resolved: historyData !== undefined, isLoading, isValidating, error, updatedAt: historyUpdatedAt, marketSession, staleAfterMs: HISTORY_REFRESH_INTERVAL_MS, now }), [id, perd, deals.length, historyData, isLoading, isValidating, error, historyUpdatedAt, marketSession, now]);
   const { t } = useTranslation();
   const latest = deals.at(-1);
   const periodLabel = t(`Pages.Detail.summary.${perd === UrlTaPerdOptions.Hour ? "hour" : perd === UrlTaPerdOptions.Day ? "day" : "week"}`);
@@ -276,8 +276,26 @@ const FullscreenVerticalCarousel: React.FC = () => {
   return (
     <ThemeProvider theme={analysisTheme}>
       <PageContainer>
-          <DealsContext.Provider value={deals}>
-          <ChartViewport ref={viewportRef} tabIndex={0} aria-label={t("Pages.Detail.GlassBar.navigation")} aria-describedby="detail-chart-summary" onWheel={handleWheel}>
+        <DetailQuoteHeader
+          symbol={id ?? ""}
+          name={catalogName || historyData?.name}
+          latest={historyData?.data.at(-1)}
+          previousClose={historyData?.data.at(-2)?.c}
+          intraday={perd === UrlTaPerdOptions.Hour}
+        />
+        <GlassBar
+          perd={perd}
+          setPerd={handleSetPerd}
+          current={current}
+          goToSlide={goToSlide}
+          onOpenDoc={() => setIsDocOpen(true)}
+          currentId={slides[current].id}
+        />
+        {shouldShowDetailFreshness(slides[current].id, historyState.phase) && (
+          <MarketDataStatus state={historyState} retry={mutate} compact />
+        )}
+        <DealsContext.Provider value={deals}>
+          <ChartViewport ref={viewportRef} tabIndex={0} aria-label={t("Pages.Detail.quote.chart")} aria-describedby="detail-chart-summary" onWheel={handleWheel}>
             <Box id="detail-chart-summary" aria-live="polite" aria-atomic="true" sx={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>
               {chartSummary}
             </Box>
@@ -303,17 +321,7 @@ const FullscreenVerticalCarousel: React.FC = () => {
                 </Suspense>
               </motion.div>
             </AnimatePresence>
-            {shouldShowDetailFreshness(slides[current].id, historyState.phase) ? <Box sx={{ position: "absolute", top: 4, right: 8, zIndex: 3 }}><MarketDataStatus state={historyState} retry={mutate} compact /></Box> : null}
           </ChartViewport>
-
-          <GlassBar
-            perd={perd}
-            setPerd={setPerd}
-            current={current}
-            goToSlide={goToSlide}
-            onOpenDoc={() => setIsDocOpen(true)}
-            currentId={slides[current].id}
-          />
 
           {isDocOpen ? (
             <Suspense fallback={<DocModalLoading onClose={() => setIsDocOpen(false)} />}>

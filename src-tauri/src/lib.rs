@@ -94,6 +94,7 @@ pub fn run() {
             commands::account::account_invalidate_session,
             commands::account::account_get_session,
             commands::account::agent_get_config,
+            commands::account::agent_disconnect_client,
             commands::account::diagnostics_open_log_dir,
             commands::account::legacy_settings_status,
             commands::account::legacy_settings_keep,

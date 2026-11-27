@@ -128,6 +128,11 @@ export async function getAgentGatewayConfig(): Promise<AgentGatewayConfig | null
   return invoke<AgentGatewayConfig>("agent_get_config");
 }
 
+export async function disconnectAgentClient(clientId: string): Promise<void> {
+  if (!isNativeRuntime()) throw new Error("MCP_STATUS_UNAVAILABLE");
+  await invoke("agent_disconnect_client", { clientId });
+}
+
 export async function openNativeLogDirectory(): Promise<void> {
   if (!isNativeRuntime()) throw new Error("LOG_DIR_UNAVAILABLE");
   await invoke("diagnostics_open_log_dir");

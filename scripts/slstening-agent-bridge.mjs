@@ -96,6 +96,10 @@ async function callApp(request, controller, presence = false) {
   } catch {
     throw new Error(`APP_UNAVAILABLE: invalid gateway response (${response.status})`);
   }
+  if (response.status === 410 && payload.error === "CLIENT_DISCONNECTED") {
+    if (!closing) input.close();
+    throw new Error("CLIENT_DISCONNECTED");
+  }
   if (!response.ok) throw new Error(`APP_UNAVAILABLE: ${payload.error ?? response.status}`);
   return payload;
 }

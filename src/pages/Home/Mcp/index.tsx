@@ -170,6 +170,7 @@ export default function McpPage() {
   const { t } = useTranslation();
   const status = useMcpGatewayStore((state) => state.status);
   const config = useMcpGatewayStore((state) => state.config);
+  const officeNumbers = useMcpGatewayStore((state) => state.officeNumbers);
   const [copyState, setCopyState] = useState<"idle" | "codex" | "generic" | "error">("idle");
   const resetCopyTimer = useRef<number | null>(null);
   const bridgePath = config?.available && config.bridgePath ? config.bridgePath : "";
@@ -204,7 +205,7 @@ export default function McpPage() {
               <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>{t("mcp.subtitle")}</Typography>
             </Box>
 
-            <AgentOffice status={status} clients={config?.available ? config.clients ?? [] : []} />
+            <AgentOffice status={status} clients={config?.available ? config.clients ?? [] : []} officeNumbers={officeNumbers} />
 
             {copyState === "error" && <Alert role="alert" severity="error">{t("mcp.copyFailed")}</Alert>}
             {(copyState === "codex" || copyState === "generic") && <Alert role="status" severity="success">{t("mcp.copied")}</Alert>}

@@ -101,16 +101,19 @@ export interface OfficeOccupant {
   client: AgentClientActivity;
   seat: number;
   name: string;
+  shortName: string;
+  number: number | undefined;
 }
 
-function OfficeActor({ occupant, room, highlighted, message, onSelect }: {
+function OfficeActor({ occupant, room, highlighted, message, manual, onSelect }: {
   occupant: OfficeOccupant;
   room: OfficeRoom;
   highlighted: boolean;
   message?: string;
+  manual: boolean;
   onSelect: () => void;
 }) {
-  const { client, seat, name } = occupant;
+  const { client, seat, name, shortName, number } = occupant;
   const { t } = useTranslation();
   const working = client.runningCount > 0;
   const resting = !working;
@@ -119,6 +122,8 @@ function OfficeActor({ occupant, room, highlighted, message, onSelect }: {
   const [walking, setWalking] = useState(false);
   const seatedAtDesk = inRoom && !resting && !walking;
   const [x, y] = resting ? room.seats[seat] : room.desks[seat];
+  const opensRight = (resting ? x : x + 15) < room.width / 2;
+  const bubbleAbove = y > room.height / 2;
   const left = (value: number) => `${value / room.width * 100}%`;
   const top = (value: number) => `${value / room.height * 100}%`;
   const duration = reducedMotion ? 0 : WALK_SECONDS;
@@ -164,33 +169,47 @@ function OfficeActor({ occupant, room, highlighted, message, onSelect }: {
           walking={!reducedMotion && (walking || !inRoom)}
           working={!reducedMotion && working && inRoom}
         />
+        <Box component="span" aria-hidden="true" sx={{
+          position: "absolute", bottom: "calc(100% + 2px)",
+          left: "50%", transform: "translateX(-50%)",
+          display: "flex", gap: 0.5, width: "max-content", maxWidth: room === narrowRoom ? "210%" : resting ? "125%" : "240%",
+          px: 0.5, borderRadius: "4px", border: "1px solid",
+          borderColor: highlighted ? "#a9c8a3" : "#617078",
+          bgcolor: highlighted ? "#283c37" : "#19262d",
+          color: "#f4f2e9", fontSize: "0.6875rem", fontWeight: 750, lineHeight: 1.25,
+        }}>
+          <Box component="span" sx={{ minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{shortName}</Box>
+          {number !== undefined && <Box component="span" sx={{ flexShrink: 0, color: "#bddfc8", fontVariantNumeric: "tabular-nums" }}>{number}</Box>}
+        </Box>
       </Box>
-      {resting && highlighted && inRoom && !walking && message && (
-        <Typography
-          role="status"
-          variant="caption"
-          sx={{
-            position: "absolute", bottom: "calc(100% + 7px)", ...(x < room.width * 0.45 ? { left: 0 } : { right: 0 }),
-            width: "max-content", maxWidth: { xs: 145, sm: 200 }, p: 1.5, borderRadius: 1, color: "#142c2a",
-            bgcolor: client.lastTask?.succeeded ? "#e6edda" : "#ffe1bc", fontWeight: 750, lineHeight: 1.3,
-            boxShadow: "0 3px #101d27", pointerEvents: "none",
-            "&::after": {
-              content: '""', position: "absolute", top: "100%", ...(x < room.width * 0.45 ? { left: 8 } : { right: 8 }),
-              width: 9, height: 7, bgcolor: "inherit", clipPath: "polygon(0 0, 100% 0, 100% 45%, 55% 45%, 55% 100%, 0 100%)",
-            },
-          }}
-        >
-          {message}
-        </Typography>
+      {highlighted && inRoom && (manual || !walking) && message && (
+        <Box role="status" sx={{
+          position: "absolute",
+          ...(bubbleAbove ? { bottom: "calc(100% + 25px)" } : { top: "calc(100% + 16px)" }),
+          ...(opensRight ? { left: 0 } : { right: 0 }),
+          width: "max-content", maxWidth: { xs: "min(160px, calc(50vw - 24px))", sm: 190 },
+          p: 1.5, borderRadius: 1, color: "#142c2a", overflowWrap: "anywhere",
+          bgcolor: resting && client.lastTask?.succeeded === false ? "#ffe1bc" : "#e6edda",
+          boxShadow: "0 3px #101d27", pointerEvents: "none",
+          "&::after": {
+            content: '""', position: "absolute",
+            ...(bubbleAbove ? { top: "100%" } : { bottom: "100%", transform: "scaleY(-1)" }),
+            ...(opensRight ? { left: 8 } : { right: 8 }),
+            width: 9, height: 7, bgcolor: "inherit", clipPath: "polygon(0 0, 100% 0, 100% 45%, 55% 45%, 55% 100%, 0 100%)",
+          },
+        }}>
+          <Typography component="span" variant="caption" sx={{ display: "block", fontWeight: 750, lineHeight: 1.35 }}>{message}</Typography>
+        </Box>
       )}
     </motion.div>
   );
 }
 
-export default function OfficeScene({ occupants, selectedId, message, onSelect }: {
+export default function OfficeScene({ occupants, selectedId, message, manual, onSelect }: {
   occupants: OfficeOccupant[];
   selectedId: string | undefined;
   message: string | undefined;
+  manual: boolean;
   onSelect: (id: string) => void;
 }) {
   const { t } = useTranslation();
@@ -219,6 +238,7 @@ export default function OfficeScene({ occupants, selectedId, message, onSelect }
             room={room}
             highlighted={occupant.client.id === selectedId}
             message={occupant.client.id === selectedId ? message : undefined}
+            manual={manual}
             onSelect={() => onSelect(occupant.client.id)}
           />
         ))}

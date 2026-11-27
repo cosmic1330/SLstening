@@ -72,6 +72,11 @@ pub fn agent_get_config(gateway: State<'_, AgentGateway>) -> AgentGatewayConfig 
 }
 
 #[tauri::command]
+pub fn agent_disconnect_client(gateway: State<'_, AgentGateway>, client_id: String) {
+    gateway.disconnect_client(client_id);
+}
+
+#[tauri::command]
 pub fn diagnostics_open_log_dir(app: tauri::AppHandle) -> Result<(), String> {
     let path = app
         .path()

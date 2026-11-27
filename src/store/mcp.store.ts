@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getAgentGatewayConfig } from "../account/native";
 import type { AgentGatewayConfig } from "../account/native";
+import { assignMcpOfficeNumbers, type McpOfficeNumbers } from "./mcpOfficeNames";
 
 export const MCP_ACTIVITY_WINDOW_MS = 60_000;
 
@@ -11,6 +12,7 @@ export interface McpGatewayState {
   status: McpGatewayStatus;
   error: string | null;
   lastCheckedAt: number | null;
+  officeNumbers: McpOfficeNumbers;
   refresh: () => Promise<void>;
 }
 
@@ -27,7 +29,7 @@ export function deriveMcpGatewayStatus(
 const safeGatewayError = () => "MCP_STATUS_UNAVAILABLE";
 let refreshInFlight: Promise<void> | null = null;
 
-const refreshGateway = async (set: (state: Partial<McpGatewayState>) => void) => {
+const refreshGateway = async (set: (state: Partial<McpGatewayState>) => void, get: () => McpGatewayState) => {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
@@ -37,6 +39,9 @@ const refreshGateway = async (set: (state: Partial<McpGatewayState>) => void) =>
         status: deriveMcpGatewayStatus(config),
         error: config?.available ? null : config?.error ?? null,
         lastCheckedAt: Date.now(),
+        officeNumbers: config?.available
+          ? assignMcpOfficeNumbers(get().officeNumbers, config.clients ?? [])
+          : get().officeNumbers,
       });
     } catch {
       // Polling is background UI work. Keep failures visible as unavailable
@@ -54,12 +59,13 @@ const refreshGateway = async (set: (state: Partial<McpGatewayState>) => void) =>
   return refreshInFlight;
 };
 
-const useMcpGatewayStore = create<McpGatewayState>((set) => ({
+const useMcpGatewayStore = create<McpGatewayState>((set, get) => ({
   config: null,
   status: "unavailable",
   error: null,
   lastCheckedAt: null,
-  refresh: () => refreshGateway(set),
+  officeNumbers: new Map(),
+  refresh: () => refreshGateway(set, get),
 }));
 
 export default useMcpGatewayStore;

@@ -55,6 +55,10 @@ pub struct AgentGatewayConfig {
 }
 
 impl AgentGateway {
+    pub fn disconnect_client(&self, client_id: String) {
+        self.presence.disconnect(client_id);
+    }
+
     pub fn config(&self) -> AgentGatewayConfig {
         AgentGatewayConfig {
             available: self.available,
@@ -456,6 +460,12 @@ fn handle_connection(mut stream: TcpStream, context: GatewayContext) -> Result<(
             Err((401, "UNAUTHORIZED".to_string()))
         } else if !origin_allowed(request.origin.as_deref()) {
             Err((403, "ORIGIN_FORBIDDEN".to_string()))
+        } else if request
+            .client_id
+            .as_deref()
+            .is_some_and(|id| context.presence.is_disconnected(id))
+        {
+            Err((410, "CLIENT_DISCONNECTED".to_string()))
         } else if request.path == "/mcp/presence" {
             match (
                 request.client_id.as_deref(),
@@ -601,6 +611,7 @@ fn write_http_response(
         401 => "Unauthorized",
         403 => "Forbidden",
         404 => "Not Found",
+        410 => "Gone",
         429 => "Too Many Requests",
         _ => "Bad Request",
     };

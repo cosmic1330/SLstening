@@ -1,21 +1,25 @@
-import { Box, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AgentClientActivity } from "../../../account/native";
-import { normalizeLanguage } from "../../../i18n";
-import type { McpGatewayStatus } from "../../../store/mcp.store";
+import { disconnectAgentClient, type AgentClientActivity } from "../../../account/native";
+import useMcpGatewayStore, { type McpGatewayStatus } from "../../../store/mcp.store";
+import { shortOfficeName, type McpOfficeNumbers } from "../../../store/mcpOfficeNames";
 import { primitiveTokens, semanticTokens } from "../../../theme";
 import OfficeScene, { OFFICE_DESKS } from "./OfficeScene";
 
-export default function AgentOffice({ clients, status }: {
+export default function AgentOffice({ clients, status, officeNumbers }: {
   clients: readonly AgentClientActivity[];
   status: McpGatewayStatus;
+  officeNumbers: McpOfficeNumbers;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const refresh = useMcpGatewayStore((state) => state.refresh);
   const [seats, setSeats] = useState<(string | null)[]>(() =>
     Array.from({ length: OFFICE_DESKS }, (_, index) => clients[index]?.id ?? null),
   );
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ id: string | null; dismissedThrough: number }>({ id: null, dismissedThrough: 0 });
+  const [disconnecting, setDisconnecting] = useState<ReadonlySet<string>>(() => new Set());
+  const [disconnectError, setDisconnectError] = useState<string | null>(null);
 
   useEffect(() => {
     const connected = new Set(clients.map(({ id }) => id));
@@ -28,9 +32,13 @@ export default function AgentOffice({ clients, status }: {
   }, [clients]);
 
   const workingCount = clients.filter((client) => client.runningCount > 0).length;
-  const timeFormat = new Intl.DateTimeFormat(normalizeLanguage(i18n.resolvedLanguage), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const accent = status === "unavailable" ? "#a4a9b4" : "#90dfbf";
   const agents = clients.map((client, index) => {
+    const shortName = shortOfficeName(client.name ?? "");
+    const number = officeNumbers.get(client.id)?.number ?? (shortName ? undefined : index + 1);
+    const name = shortName
+      ? number ? `${shortName} ${number}` : shortName
+      : t("mcp.office.unnamed", { number });
     const working = client.runningCount > 0;
     const finished = working ? null : client.lastTask;
     const message = finished?.succeeded
@@ -41,17 +49,49 @@ export default function AgentOffice({ clients, status }: {
     return {
       client,
       seat: seats.indexOf(client.id),
-      name: client.name || t("mcp.office.unnamed", { number: index + 1 }),
+      name,
+      shortName: shortName || t("mcp.office.assistant"),
+      number,
       message,
       finishedAt: finished?.finishedAt ?? 0,
     };
   });
   const occupants = agents.filter(({ seat }) => seat >= 0);
   const mostRecent = occupants.reduce<(typeof occupants)[number] | undefined>(
-    (latest, agent) => agent.finishedAt > (latest?.finishedAt ?? 0) ? agent : latest,
+    (latest, agent) => (agent.client.lastTask?.finishedAt ?? 0) > (latest?.client.lastTask?.finishedAt ?? 0) ? agent : latest,
     undefined,
   );
-  const selected = agents.find(({ client }) => client.id === selectedId) ?? mostRecent;
+  const selectedManually = occupants.find(({ client }) => client.id === selection.id);
+  const selected = selectedManually ?? (mostRecent && mostRecent.finishedAt > selection.dismissedThrough ? mostRecent : undefined);
+  const selectedMessage = selected?.client.runningCount
+    ? selected.message ? t("mcp.office.workingOn", { task: selected.message }) : t("mcp.office.working")
+    : selected?.message ?? t("mcp.office.waitingInLounge");
+
+  const selectActor = (id: string) => {
+    if (selected?.client.id === id) {
+      const dismissedThrough = clients.reduce((latest, client) => Math.max(latest, client.lastTask?.finishedAt ?? 0), selection.dismissedThrough);
+      setSelection({ id: null, dismissedThrough });
+    } else {
+      setSelection({ ...selection, id });
+    }
+  };
+
+  const disconnect = async (id: string, name: string) => {
+    setDisconnectError(null);
+    setDisconnecting((pending) => new Set(pending).add(id));
+    try {
+      await disconnectAgentClient(id);
+      await refresh();
+    } catch {
+      setDisconnectError(name);
+    } finally {
+      setDisconnecting((pending) => {
+        const remaining = new Set(pending);
+        remaining.delete(id);
+        return remaining;
+      });
+    }
+  };
 
   return (
     <Box component="section" aria-labelledby="agent-office-status" sx={{ border: "1px solid #45505a", borderRadius: "14px", overflow: "hidden", bgcolor: "#171f26" }}>
@@ -70,38 +110,33 @@ export default function AgentOffice({ clients, status }: {
         </Stack>
       </Stack>
 
-      <OfficeScene occupants={occupants} selectedId={selected?.client.id} message={selected?.message} onSelect={setSelectedId} />
+      <OfficeScene occupants={occupants} selectedId={selected?.client.id} message={selectedMessage} manual={Boolean(selectedManually)} onSelect={selectActor} />
 
       {agents.length ? (
         <Box component="ul" aria-label={t("mcp.office.roster")} sx={{
-          display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+          display: "flex", flexWrap: "wrap",
           borderTop: "1px solid #465360", p: 2, m: 0, gap: 2, listStyle: "none",
         }}>
-          {agents.map(({ client, seat, name, message, finishedAt }) => (
+          {agents.map(({ client, name }) => (
             <Box component="li" key={client.id} sx={{
-              display: "flex", flexDirection: "column", justifyContent: "center",
-              height: 56, minWidth: 0, px: 2,
+              display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2,
+              width: "min(100%, 248px)", minHeight: 52, boxSizing: "border-box", px: 2,
               borderLeft: "2px solid",
               borderColor: selected?.client.id === client.id ? "#86b19c" : "#34424e",
-              bgcolor: selected?.client.id === client.id ? "#243531" : "transparent",
+              bgcolor: selected?.client.id === client.id ? "#243531" : "#202b34",
             }}>
-              <Stack direction="row" gap={2} justifyContent="space-between" alignItems="baseline" sx={{ minWidth: 0 }}>
-                <Typography noWrap title={name} variant="body2" fontWeight={800} sx={{ minWidth: 0 }}>{name}</Typography>
-                {seat < 0 && <Typography noWrap variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>{t("mcp.office.outside")}</Typography>}
-              </Stack>
-              {message && (
-                <Stack direction="row" alignItems="baseline" gap={2} sx={{ minWidth: 0 }}>
-                  <Typography noWrap title={message} variant="caption" color="text.secondary" sx={{ minWidth: 0, flex: 1 }}>{message}</Typography>
-                  {finishedAt > 0 && (
-                    <Typography noWrap component="time" dateTime={new Date(finishedAt).toISOString()} variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
-                      {timeFormat.format(finishedAt)}
-                    </Typography>
-                  )}
-                  {client.runningCount > 1 && (
-                    <Typography noWrap variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>{t("mcp.office.concurrent", { count: client.runningCount })}</Typography>
-                  )}
-                </Stack>
-              )}
+              <Typography noWrap title={name} variant="body2" fontWeight={800} sx={{ minWidth: 0 }}>{name}</Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                loading={disconnecting.has(client.id)}
+                aria-label={t("mcp.office.disconnectAgent", { name })}
+                onClick={() => void disconnect(client.id, name)}
+                sx={{ flexShrink: 0, minWidth: 0, minHeight: 36, px: 2, borderColor: "#52616e", textTransform: "none" }}
+              >
+                {t("mcp.office.disconnect")}
+              </Button>
             </Box>
           ))}
         </Box>
@@ -110,6 +145,11 @@ export default function AgentOffice({ clients, status }: {
           <Typography fontWeight={750}>{t("mcp.office.empty")}</Typography>
           <Typography variant="body2" color="text.secondary">{t("mcp.office.emptyHint")}</Typography>
         </Box>
+      )}
+      {disconnectError && (
+        <Alert severity="error" sx={{ mx: { xs: 3, sm: 4 }, mt: 2 }}>
+          {t("mcp.office.disconnectFailed", { name: disconnectError })}
+        </Alert>
       )}
       <Typography component="p" variant="caption" sx={{ px: { xs: 3, sm: 4 }, py: 2.5, color: semanticTokens.analysis.textMuted }}>
         {t("mcp.office.scope")}

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { test } from "node:test";
+import { once } from "node:events";
 
 function runBridge(discovery, messages) {
   return new Promise((resolve, reject) => {
@@ -178,4 +179,37 @@ test("stdio bridge normalizes a failed app connection", async () => {
   ]);
   assert.equal(responses[0].error.code, -32000);
   assert.match(responses[0].error.message, /^APP_UNAVAILABLE:/);
+});
+
+test("a gateway disconnect ends the bridge even while client stdin stays open", async (t) => {
+  const server = createServer((request, response) => {
+    request.resume();
+    response.writeHead(410, { "content-type": "application/json" });
+    response.end(JSON.stringify({ error: "CLIENT_DISCONNECTED" }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const directory = await mkdtemp(join(tmpdir(), "slstening-bridge-disconnect-"));
+  const discovery = join(directory, "slstening-agent.json");
+  await writeFile(discovery, JSON.stringify({
+    endpoint: `http://127.0.0.1:${server.address().port}/mcp`,
+    token: "test-token-test-token-test-token-test-token",
+  }), { mode: 0o600 });
+
+  const child = spawn(process.execPath, [join(process.cwd(), "scripts/slstening-agent-bridge.mjs")], {
+    env: { ...process.env, SLISTENING_AGENT_DISCOVERY: discovery },
+    stdio: ["pipe", "pipe", "pipe"],
+    signal: AbortSignal.timeout(5_000),
+  });
+  let output = "";
+  child.stdout.on("data", (chunk) => { output += chunk; });
+  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }) + "\n");
+
+  const [code] = await once(child, "close");
+  assert.equal(code, 0);
+  assert.deepEqual(JSON.parse(output), {
+    jsonrpc: "2.0",
+    id: 1,
+    error: { code: -32000, message: "CLIENT_DISCONNECTED" },
+  });
 });

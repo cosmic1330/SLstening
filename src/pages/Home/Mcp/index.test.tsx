@@ -3,12 +3,16 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const clipboard = vi.hoisted(() => ({ writeText: vi.fn() }));
+const disconnectAgentClient = vi.hoisted(() => vi.fn());
 const gateway = vi.hoisted(() => ({
   config: null as Record<string, unknown> | null,
   status: "unavailable" as "unavailable" | "ready" | "active",
+  officeNumbers: new Map<string, { group: string; number: number }>(),
+  refresh: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({ writeText: clipboard.writeText }));
+vi.mock("../../../account/native", () => ({ disconnectAgentClient }));
 vi.mock("../../../store/mcp.store", () => ({
   default: (selector: (state: typeof gateway) => unknown) => selector(gateway),
 }));
@@ -16,8 +20,9 @@ vi.mock("react-i18next", async (importOriginal) => ({
   ...await importOriginal<typeof import("react-i18next")>(),
   useTranslation: () => ({
     i18n: { resolvedLanguage: "en" },
-    t: (key: string, options?: { count?: number; task?: string }) => {
-      const suffix = options?.count !== undefined ? `:${options.count}` : options?.task ? `:${options.task}` : "";
+    t: (key: string, options?: { count?: number; task?: string; name?: string }) => {
+      const value = options?.count ?? options?.task ?? options?.name;
+      const suffix = value === undefined ? "" : `:${value}`;
       return `${key}${suffix}`;
     },
   }),
@@ -29,8 +34,11 @@ import { MCP_TOOL_GROUPS } from "./toolCatalog";
 describe("MCP setup page", () => {
   beforeEach(() => {
     clipboard.writeText.mockReset().mockResolvedValue(undefined);
+    disconnectAgentClient.mockReset().mockResolvedValue(undefined);
     gateway.config = null;
     gateway.status = "unavailable";
+    gateway.officeNumbers = new Map();
+    gateway.refresh.mockReset().mockResolvedValue(undefined);
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   });
 
@@ -53,7 +61,7 @@ describe("MCP setup page", () => {
     expect((await screen.findByRole("button", { name: "mcp.copyConfig" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("moves a finished assistant to the lounge and updates its activity when work resumes", () => {
+  it("shows work in the office and keeps the connection list focused on disconnecting", () => {
     const codex = { id: "a", name: "Codex", activeTask: "quotes", runningCount: 2, lastTask: null };
     const claude = {
       id: "b", name: "Claude", activeTask: null, runningCount: 0,
@@ -65,29 +73,31 @@ describe("MCP setup page", () => {
 
     expect(screen.getByText("mcp.office.connected:2")).toBeTruthy();
     expect(screen.getByText("mcp.office.workingCount:1")).toBeTruthy();
-    expect(screen.getByText("Codex")).toBeTruthy();
-    expect(screen.getByText("mcp.office.tasks.quotes")).toBeTruthy();
-    expect(screen.getByText("mcp.office.concurrent:2")).toBeTruthy();
+    const roster = within(screen.getByRole("list", { name: "mcp.office.roster" }));
+    expect(roster.getByText("Codex")).toBeTruthy();
+    expect(roster.queryByText("mcp.office.tasks.quotes")).toBeNull();
     const room = within(screen.getByRole("region", { name: "mcp.office.room" }));
     const claudeActor = room.getByRole("button", { name: "Claude" });
-    const claudeCard = within(screen.getByText("Claude").closest("li")!);
-    expect(screen.getByRole("status").textContent).toBe("mcp.office.results.watchlist");
+    const claudeCard = within(roster.getByText("Claude").closest("li")!);
+    const bubble = within(screen.getByRole("status"));
+    expect(bubble.queryByText("Claude")).toBeNull();
+    expect(bubble.getByText("mcp.office.results.watchlist")).toBeTruthy();
     expect(claudeActor.getAttribute("aria-description")).toBe("mcp.office.idle");
     expect(claudeCard.queryByText("mcp.office.idle")).toBeNull();
-    expect(screen.getByRole("list", { name: "mcp.office.roster" }).querySelector("button")).toBeNull();
+    expect(claudeCard.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["mcp.office.disconnectAgent:Claude"]);
 
     gateway.config = { available: true, clients: [{ ...claude, activeTask: "quotes", runningCount: 1 }] };
     view.rerender(<McpPage />);
     expect(screen.queryByRole("status")).toBeNull();
     expect(claudeActor.getAttribute("aria-description")).toBe("mcp.office.working");
-    expect(claudeCard.getByText("mcp.office.tasks.quotes")).toBeTruthy();
+    expect(claudeCard.queryByText("mcp.office.tasks.quotes")).toBeNull();
 
     gateway.config = { available: true, clients: [{ ...claude, lastTask: { ...claude.lastTask, task: "quotes", succeeded: false } }] };
     view.rerender(<McpPage />);
     expect(screen.getByText("mcp.office.connected:1")).toBeTruthy();
     expect(screen.getByText("mcp.office.workingCount:0")).toBeTruthy();
-    expect(screen.queryByText("Codex")).toBeNull();
-    expect(claudeCard.getByText("mcp.office.failed:mcp.office.tasks.quotes")).toBeTruthy();
+    expect(roster.queryByText("Codex")).toBeNull();
+    expect(claudeCard.queryByText("mcp.office.failed:mcp.office.tasks.quotes")).toBeNull();
     expect(claudeActor.getAttribute("aria-description")).toBe("mcp.office.idle");
     expect(claudeCard.queryByText("mcp.office.idle")).toBeNull();
 
@@ -98,13 +108,96 @@ describe("MCP setup page", () => {
     expect(claudeCard.queryByText("mcp.office.idle")).toBeNull();
     fireEvent.click(claudeActor);
     expect(claudeActor.getAttribute("aria-pressed")).toBe("true");
+    expect(within(screen.getByRole("status")).getByText("mcp.office.waitingInLounge")).toBeTruthy();
   });
 
-  it("keeps eight positions and shows any additional connections in the activity list", () => {
+  it("disconnects the selected connection even when two assistants share a name", async () => {
+    const clients = [
+      { id: "a", name: "codex-mcp-client", activeTask: null, runningCount: 0, lastTask: null },
+      { id: "b", name: "codex-mcp-client", activeTask: null, runningCount: 0, lastTask: null },
+    ];
+    gateway.config = { available: true, clients };
+    gateway.officeNumbers = new Map([["a", { group: "codex", number: 1 }], ["b", { group: "codex", number: 2 }]]);
+    const view = render(<McpPage />);
+
+    const room = within(screen.getByRole("region", { name: "mcp.office.room" }));
+    expect(room.getByRole("button", { name: "Codex 1" }).textContent).toBe("Codex1");
+    const second = room.getByRole("button", { name: "Codex 2" });
+    const first = room.getByRole("button", { name: "Codex 1" });
+    fireEvent.click(second);
+    expect(screen.getByRole("status").textContent).toBe("mcp.office.waitingInLounge");
+    expect(within(screen.getByRole("list", { name: "mcp.office.roster" })).getByText("Codex 2")).toBeTruthy();
+    expect(view.container.innerHTML).not.toContain("codex-mcp-client");
+
+    gateway.refresh.mockImplementationOnce(async () => {
+      gateway.config = { available: true, clients: [clients[0]] };
+      gateway.officeNumbers.delete("b");
+      view.rerender(<McpPage />);
+    });
+    const disconnect = screen.getByRole<HTMLButtonElement>("button", { name: "mcp.office.disconnectAgent:Codex 2" });
+    fireEvent.click(disconnect);
+    expect(disconnect.disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "mcp.office.disconnectAgent:Codex 1" }).disabled).toBe(false);
+    expect(disconnectAgentClient).toHaveBeenCalledExactlyOnceWith("b");
+
+    expect(await screen.findByText("mcp.office.connected:1")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "mcp.office.disconnectAgent:Codex 2" })).toBeNull();
+    expect(room.getByRole("button", { name: "Codex 1" })).toBe(first);
+    expect(first.textContent).toBe("Codex1");
+  });
+
+  it("keeps a connection visible and offers a retry if disconnecting fails", async () => {
+    gateway.config = { available: true, clients: [{ id: "a", name: "Codex", activeTask: null, runningCount: 0, lastTask: null }] };
+    disconnectAgentClient.mockRejectedValueOnce(new Error("native command failed"));
+    render(<McpPage />);
+
+    const disconnect = screen.getByRole<HTMLButtonElement>("button", { name: "mcp.office.disconnectAgent:Codex" });
+    fireEvent.click(disconnect);
+
+    expect((await screen.findByRole("alert")).textContent).toBe("mcp.office.disconnectFailed:Codex");
+    expect(disconnect.disabled).toBe(false);
+    expect(screen.getByText("mcp.office.connected:1")).toBeTruthy();
+    expect(gateway.refresh).not.toHaveBeenCalled();
+  });
+
+  it("keeps a manually selected bubble open and auto-shows only a new result after dismissal", () => {
+    const codex = { id: "a", name: "Codex", activeTask: "quotes", runningCount: 1, lastTask: null };
+    const claude = {
+      id: "b", name: "Claude", activeTask: null, runningCount: 0,
+      lastTask: { task: "watchlist", succeeded: true, finishedAt: 100 },
+    };
+    gateway.config = { available: true, clients: [codex, claude] };
+    const view = render(<McpPage />);
+    const room = within(screen.getByRole("region", { name: "mcp.office.room" }));
+    const codexActor = room.getByRole("button", { name: "Codex" });
+    const claudeActor = room.getByRole("button", { name: "Claude" });
+    expect(claudeActor.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(codexActor);
+    expect(claudeActor.getAttribute("aria-pressed")).toBe("false");
+    expect(within(screen.getByRole("status")).getByText("mcp.office.workingOn:mcp.office.tasks.quotes")).toBeTruthy();
+
+    gateway.config = { available: true, clients: [codex, { ...claude, lastTask: { ...claude.lastTask, task: "history", finishedAt: 200 } }] };
+    view.rerender(<McpPage />);
+    expect(within(screen.getByRole("status")).getByText("mcp.office.workingOn:mcp.office.tasks.quotes")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "mcp.office.roster" })).queryByText("mcp.office.results.history")).toBeNull();
+    fireEvent.click(codexActor);
+    expect(screen.queryByRole("status")).toBeNull();
+    view.rerender(<McpPage />);
+    expect(screen.queryByRole("status")).toBeNull();
+
+    gateway.config = { available: true, clients: [codex, { ...claude, lastTask: { ...claude.lastTask, task: "market", finishedAt: 300 } }] };
+    view.rerender(<McpPage />);
+    expect(within(screen.getByRole("status")).getByText("mcp.office.results.market")).toBeTruthy();
+    fireEvent.click(claudeActor);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(claudeActor.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("keeps eight positions and lets any additional connection be disconnected", () => {
     gateway.status = "active";
     gateway.config = { available: true, clients: Array.from({ length: 9 }, (_, index) => ({
       id: `client-${index}`,
-      name: `Client ${index + 1}`,
+      name: `Agent${index + 1}`,
       activeTask: null,
       runningCount: 0,
       lastTask: null,
@@ -114,8 +207,9 @@ describe("MCP setup page", () => {
     const room = screen.getByRole("region", { name: "mcp.office.room" });
     expect(within(room).getAllByRole("button")).toHaveLength(8);
     expect(screen.getByText("mcp.office.connected:9")).toBeTruthy();
-    expect(screen.getByText("Client 9")).toBeTruthy();
-    expect(screen.getByText("mcp.office.outside")).toBeTruthy();
+    const roster = within(screen.getByRole("list", { name: "mcp.office.roster" }));
+    expect(roster.getByText("Agent9")).toBeTruthy();
+    expect(roster.getByRole("button", { name: "mcp.office.disconnectAgent:Agent9" })).toBeTruthy();
   });
 
   it("uses one page heading without nesting another main landmark", () => {

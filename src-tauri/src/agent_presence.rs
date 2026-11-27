@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -74,6 +74,7 @@ struct Client {
 #[derive(Default)]
 struct Clients {
     entries: HashMap<String, Client>,
+    disconnected: HashSet<String>,
     next_task: u64,
 }
 
@@ -83,6 +84,9 @@ pub struct AgentPresence(Mutex<Clients>);
 impl AgentPresence {
     pub fn touch(&self, id: &str, name: Option<&str>, now: Instant) {
         let mut clients = self.0.lock().expect("agent presence");
+        if clients.disconnected.contains(id) {
+            return;
+        }
         clients
             .entries
             .retain(|_, client| now.saturating_duration_since(client.last_seen) < LEASE);
@@ -118,6 +122,22 @@ impl AgentPresence {
 
     pub fn remove(&self, id: &str) {
         self.0.lock().expect("agent presence").entries.remove(id);
+    }
+
+    pub fn disconnect(&self, id: String) {
+        let mut clients = self.0.lock().expect("agent presence");
+        if clients.entries.remove(&id).is_some() {
+            // Keep the old bridge out if it sends another heartbeat or tool request.
+            clients.disconnected.insert(id);
+        }
+    }
+
+    pub fn is_disconnected(&self, id: &str) -> bool {
+        self.0
+            .lock()
+            .expect("agent presence")
+            .disconnected
+            .contains(id)
     }
 
     pub fn begin<'a>(&'a self, id: &'a str, task: AgentTask) -> Option<TaskGuard<'a>> {
@@ -231,5 +251,29 @@ mod tests {
         assert_eq!(presence.snapshot(now + LEASE).len(), 1);
         presence.remove("one");
         assert!(presence.snapshot(now + LEASE).is_empty());
+    }
+
+    #[test]
+    fn manual_disconnect_rejects_the_old_bridge_and_accepts_a_new_connection() {
+        let presence = AgentPresence::default();
+        let now = Instant::now();
+        presence.touch("one", Some("Codex"), now);
+        presence.touch("two", Some("Codex"), now);
+        let tool_call = presence.begin("one", AgentTask::Quotes).unwrap();
+
+        presence.disconnect("one".to_owned());
+        presence.remove("one");
+        presence.touch("one", Some("Codex"), now);
+        drop(tool_call);
+
+        assert!(presence.is_disconnected("one"));
+        assert!(!presence.is_disconnected("two"));
+        assert!(presence.begin("one", AgentTask::Quotes).is_none());
+        assert_eq!(presence.snapshot(now)[0].id, "two");
+        assert_eq!(presence.snapshot(now).len(), 1);
+
+        presence.touch("new", Some("Codex"), now);
+        assert!(!presence.is_disconnected("new"));
+        assert_eq!(presence.snapshot(now).len(), 2);
     }
 }

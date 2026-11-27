@@ -18,7 +18,7 @@ const availableConfig = (lastClientActivityAt: number | null) => ({
 describe("MCP gateway status", () => {
   beforeEach(() => {
     native.getAgentGatewayConfig.mockReset();
-    useMcpGatewayStore.setState({ config: null, status: "unavailable", error: null, lastCheckedAt: null });
+    useMcpGatewayStore.setState({ config: null, status: "unavailable", error: null, lastCheckedAt: null, officeNumbers: new Map() });
   });
 
   it("uses unavailable, ready, and active states at the 60-second boundary", () => {
@@ -44,5 +44,25 @@ describe("MCP gateway status", () => {
     await expect(useMcpGatewayStore.getState().refresh()).resolves.toBeUndefined();
     expect(useMcpGatewayStore.getState().status).toBe("unavailable");
     expect(useMcpGatewayStore.getState().error).toBe("MCP_STATUS_UNAVAILABLE");
+  });
+
+  it("retains an assistant's number while another connection leaves and newcomers join", async () => {
+    const first = { id: "a", name: "Codex Desktop", activeTask: null, runningCount: 0, lastTask: null };
+    const second = { ...first, id: "b", name: "codex-cli" };
+    const third = { ...first, id: "c" };
+    native.getAgentGatewayConfig.mockResolvedValueOnce({ ...availableConfig(null), clients: [first, second] });
+    await useMcpGatewayStore.getState().refresh();
+    expect(useMcpGatewayStore.getState().officeNumbers.get("a")?.number).toBe(1);
+    expect(useMcpGatewayStore.getState().officeNumbers.get("b")?.number).toBe(2);
+
+    native.getAgentGatewayConfig.mockResolvedValueOnce({ ...availableConfig(null), clients: [second] });
+    await useMcpGatewayStore.getState().refresh();
+    expect(useMcpGatewayStore.getState().officeNumbers.has("a")).toBe(false);
+    expect(useMcpGatewayStore.getState().officeNumbers.get("b")?.number).toBe(2);
+
+    native.getAgentGatewayConfig.mockResolvedValueOnce({ ...availableConfig(null), clients: [second, third] });
+    await useMcpGatewayStore.getState().refresh();
+    expect(useMcpGatewayStore.getState().officeNumbers.get("b")?.number).toBe(2);
+    expect(useMcpGatewayStore.getState().officeNumbers.get("c")?.number).toBe(1);
   });
 });

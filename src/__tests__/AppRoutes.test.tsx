@@ -19,6 +19,11 @@ vi.mock("../pages/Register", () => ({
 }));
 vi.mock("../pages/Home", () => ({ default: () => <div>home-route<Outlet /></div> }));
 vi.mock("../pages/Home/Mcp", () => ({ default: () => <div>mcp-route</div> }));
+vi.mock("../pages/Home/Guayao/txDaily", () => ({ default: () => ({
+  bars: undefined,
+  state: { phase: "loading", freshness: "unknown", marketSession: "closed", isRefreshing: false },
+  retry: vi.fn(),
+}) }));
 vi.mock("../components/DebugInfo", () => ({ default: () => null }));
 vi.mock("../layout/AuthenticatedRuntime", () => ({
   default: () => <div data-testid="authenticated-runtime"><Outlet /></div>,
@@ -31,8 +36,9 @@ vi.mock("../context/UserContext", () => ({
   UserProvider: ({ children }: { children: React.ReactNode }) => children,
   useUser: () => authState,
 }));
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-i18next")>(),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: "en" } }),
 }));
 
 import { AppRoutes } from "../App";
@@ -90,6 +96,17 @@ describe("AppRoutes", () => {
     );
 
     expect(await screen.findByText("mcp-route")).toBeTruthy();
+    authState.session = null;
+  });
+
+  it("opens the eight trigrams page from a protected deep link", async () => {
+    authState.session = { user: { id: "user-2" } };
+    render(
+      <MemoryRouter initialEntries={["/dashboard/guayao"]}>
+        <AppRoutes />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: "guayao.title" })).toBeTruthy();
     authState.session = null;
   });
 });

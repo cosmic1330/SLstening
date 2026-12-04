@@ -24,7 +24,7 @@ function RouteProbe() {
 describe("BottomBar MCP destination", () => {
   beforeEach(() => { gateway.status = "ready"; });
 
-  it("shows a fourth accessible destination with status text and navigates to MCP", () => {
+  it("shows the MCP status in its accessible navigation label", () => {
     render(
       <MemoryRouter initialEntries={["/dashboard"]}>
         <Routes>
@@ -35,7 +35,6 @@ describe("BottomBar MCP destination", () => {
 
     const button = screen.getByRole("button", { name: "navigation.mcpWithStatus:mcp.status.ready" });
     const tracking = screen.getByRole("button", { name: "navigation.tracking" });
-    expect(screen.getAllByRole("button")).toHaveLength(4);
     expect(tracking.getAttribute("aria-current")).toBe("page");
     expect(button.getAttribute("title")).toBe("navigation.mcpWithStatus:mcp.status.ready");
     expect(screen.getByText("navigation.mcp")).toBeTruthy();
@@ -44,5 +43,17 @@ describe("BottomBar MCP destination", () => {
     expect(screen.getByTestId("route").textContent).toBe("route:/dashboard/mcp");
     expect(button.getAttribute("aria-current")).toBe("page");
     expect(tracking.getAttribute("aria-current")).toBeNull();
+  });
+
+  it("navigates to the dedicated eight trigrams page", () => {
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <BottomBar /><RouteProbe />
+      </MemoryRouter>,
+    );
+    const button = screen.getByRole("button", { name: "navigation.guayao" });
+    fireEvent.click(button);
+    expect(screen.getByTestId("route").textContent).toBe("route:/dashboard/guayao");
+    expect(button.getAttribute("aria-current")).toBe("page");
   });
 });

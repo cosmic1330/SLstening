@@ -1,5 +1,6 @@
 import HubIcon from "@mui/icons-material/Hub";
 import InsightsIcon from "@mui/icons-material/Insights";
+import SegmentIcon from "@mui/icons-material/Segment";
 import SettingsIcon from "@mui/icons-material/Settings";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import type { SvgIconComponent } from "@mui/icons-material";
@@ -19,6 +20,7 @@ const destinations: Array<{
 }> = [
   { path: "/dashboard", label: "navigation.tracking", icon: VisibilityIcon },
   { path: "/dashboard/market", label: "navigation.market", icon: InsightsIcon },
+  { path: "/dashboard/guayao", label: "navigation.guayao", icon: SegmentIcon },
   { path: "/dashboard/mcp", label: "navigation.mcp", icon: HubIcon, mcp: true },
   { path: "/dashboard/setting", label: "navigation.settings", icon: SettingsIcon },
 ];
@@ -58,7 +60,7 @@ export default function BottomBar() {
       <Typography sx={{ display: { xs: "none", md: "block" }, pl: 3, mb: 5, color: semanticTokens.analysis.text, fontSize: "1.15rem", fontWeight: 750, letterSpacing: "-0.025em" }}>
         SLstening
       </Typography>
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(4, minmax(0, 1fr))", md: "minmax(0, 1fr)" }, gap: { xs: 1, md: 2 }, maxWidth: { xs: 480, md: "none" }, mx: "auto" }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: `repeat(${destinations.length}, minmax(0, 1fr))`, md: "minmax(0, 1fr)" }, gap: { xs: 0.5, sm: 1, md: 2 }, maxWidth: { xs: 480, md: "none" }, mx: "auto" }}>
         {destinations.map(({ path, label, icon: Icon, mcp }) => {
           const active = pathname === path;
           const statusLabel = mcp ? t(`mcp.status.${mcpStatus}`) : null;
@@ -75,7 +77,7 @@ export default function BottomBar() {
               sx={{
                 minHeight: { xs: 48, md: 44 },
                 minWidth: 0,
-                px: { xs: 1, md: 3 },
+                px: { xs: 0.25, sm: 1, md: 3 },
                 color: active ? semanticTokens.analysis.focus : semanticTokens.analysis.textMuted,
                 bgcolor: active ? semanticTokens.analysis.focusTint : "transparent",
                 display: "flex",

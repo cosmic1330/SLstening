@@ -762,6 +762,7 @@
       "quote": {
         "close": "最新 K 棒收盤價",
         "previousBar": "較上一根 K 棒",
+        "yahooTaiwanSource": "資料來源 Yahoo 股市 · 臺股期貨近月（TX）",
         "chart": "個股分析圖表"
       },
       "chartAdvice": {
@@ -813,6 +814,7 @@
         "latest": "，最新 O {{open}}、H {{high}}、L {{low}}、C {{close}}",
         "noLatest": "，尚無最近 OHLC",
         "samples": "{{count}} 筆資料",
+        "fifteenMinute": "15 分鐘",
         "hour": "時",
         "day": "日",
         "week": "週"
@@ -874,6 +876,7 @@
         "next": "下一個圖表",
         "selectChart": "選擇分析圖表",
         "period": "圖表週期",
+        "fifteenMinuteShort": "15 分線",
         "hourShort": "小時線",
         "dayShort": "日線",
         "weekShort": "週線",

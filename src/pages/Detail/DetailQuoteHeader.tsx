@@ -9,9 +9,10 @@ interface DetailQuoteHeaderProps {
   latest?: { t: number; c: number };
   previousClose?: number;
   intraday: boolean;
+  source?: string;
 }
 
-export default function DetailQuoteHeader({ symbol, name, latest, previousClose, intraday }: DetailQuoteHeaderProps) {
+export default function DetailQuoteHeader({ symbol, name, latest, previousClose, intraday, source }: DetailQuoteHeaderProps) {
   const { t, i18n } = useTranslation();
   const locale = normalizeLanguage(i18n.resolvedLanguage);
   const change = latest && previousClose && previousClose > 0 ? (latest.c - previousClose) / previousClose : null;
@@ -60,6 +61,7 @@ export default function DetailQuoteHeader({ symbol, name, latest, previousClose,
               </time>
             </>
           )}
+          {source && <>{" · "}<span>{source}</span></>}
         </Typography>
       </Stack>
     </Box>

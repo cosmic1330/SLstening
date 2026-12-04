@@ -14,10 +14,10 @@ import React, {
 import { useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
+import type { HistoryPoint } from "../../../src-tauri/bindings/HistoryPoint";
 import { marketApi } from "../../api/marketApi";
 import { DealsContext } from "../../context/DealsContext";
-import { UrlTaPerdOptions } from "../../types";
-import { IndicatorsDateTimeType } from "../../utils/analyzeIndicatorsData";
+import { FutureIds, UrlTaPerdOptions } from "../../types";
 import formatDateTime from "../../utils/formatDateTime";
 import { analysisTheme, semanticTokens } from "../../theme";
 import MarketDataStatus from "../../components/MarketDataStatus";
@@ -30,6 +30,7 @@ import GlassBar from "./GlassBar";
 import { CHART_CONFIG, getChartTitle } from "./constants/chartConfig";
 import { carouselOwnsEvent, cycleDetailPeriod, shouldHandleDetailShortcut } from "./interaction";
 import { shouldShowDetailFreshness } from "./detailFreshness";
+import { detailPeriodLabel, detailPeriodsForSymbol, isDetailIntradayPeriod, type DetailPeriod } from "./detailPeriods";
 const DocModal = React.lazy(() => import("../../components/DocModal"));
 
 function DocModalLoading({ onClose }: { onClose: () => void }) {
@@ -88,11 +89,12 @@ const FullscreenVerticalCarousel: React.FC = () => {
   const [current, setCurrent] = useState(0);
   const reduceMotion = useReducedMotion();
   const [scrolling, setScrolling] = useState(false);
-  const [perd, setPerd] = useState<UrlTaPerdOptions>(
-    (localStorage.getItem("detail:perd:type") as UrlTaPerdOptions) ||
-      UrlTaPerdOptions.Hour,
-  );
-  const { id } = useParams();
+  const [preferredPeriod, setPreferredPeriod] = useState(() => localStorage.getItem("detail:perd:type"));
+  const { id: routeId } = useParams();
+  const id = routeId === decodeURIComponent(FutureIds.WTX) ? FutureIds.WTX : routeId;
+  const periods = detailPeriodsForSymbol(id);
+  const perd = periods.find(period => period === preferredPeriod) ?? UrlTaPerdOptions.Hour;
+  const intraday = isDetailIntradayPeriod(perd);
   const catalogName = useStocksStore((state) =>
     state.stocks.find((stock) => stock.id === id)?.name ??
     state.menu.find((stock) => stock.id === id)?.name,
@@ -115,9 +117,9 @@ const FullscreenVerticalCarousel: React.FC = () => {
     return map;
   }, []);
 
-  const handleSetPerd = useCallback((newPerd: UrlTaPerdOptions) => {
+  const handleSetPerd = useCallback((newPerd: DetailPeriod) => {
     localStorage.setItem("detail:perd:type", newPerd);
-    setPerd(newPerd);
+    setPreferredPeriod(newPerd);
   }, []);
 
   const slides = useMemo(
@@ -173,13 +175,13 @@ const FullscreenVerticalCarousel: React.FC = () => {
       } else if (event.key === "ArrowDown") {
         goToSlide(current + 1);
       } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        handleSetPerd(cycleDetailPeriod(perd, event.key));
+        handleSetPerd(cycleDetailPeriod(perd, event.key, id));
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [current, scrolling, goToSlide, perd, handleSetPerd, isDocOpen]);
+  }, [current, scrolling, goToSlide, perd, id, handleSetPerd, isDocOpen]);
 
   const slideVariants: Variants = {
     initial: (direction: number) => ({
@@ -226,44 +228,31 @@ const FullscreenVerticalCarousel: React.FC = () => {
     {
       revalidateOnFocus: false,
       dedupingInterval: 30000,
+      refreshInterval: perd === UrlTaPerdOptions.FifteenMinute && marketSession === "open" ? HISTORY_REFRESH_INTERVAL_MS : 0,
       onSuccess: () => {
         if (historyKey) setHistorySuccess({ key: historyKey, updatedAt: Date.now() });
       },
     },
   );
 
-  const deals = useMemo(() => {
-    if (!historyData || !historyData.data) return [];
-
-    const timeType =
-      perd === UrlTaPerdOptions.Hour
-        ? IndicatorsDateTimeType.DateTime
-        : IndicatorsDateTimeType.Date;
-
-    return historyData.data.map((item: any) => {
-      let t;
-      if (timeType === IndicatorsDateTimeType.Date) {
-        t = dateFormat(item.t * 1000, Mode.TimeStampToNumber);
-      } else {
-        t = formatDateTime(item.t * 1000);
-      }
-
-      return {
-        t,
-        o: item.o,
-        c: item.c,
-        h: item.h,
-        l: item.l,
-        v: item.v,
-      };
-    });
-  }, [historyData, perd]);
   const historyUpdatedAt = historySuccess?.key === historyKey ? historySuccess.updatedAt : undefined;
+  const historyBars = useMemo(() => {
+    const bars: HistoryPoint[] = historyData?.data ?? [];
+    if (perd !== UrlTaPerdOptions.FifteenMinute) return bars;
+
+    const cutoff = (historyUpdatedAt ?? Date.now()) / 1000;
+    return bars.filter(bar => bar.t <= cutoff);
+  }, [historyData, historyUpdatedAt, perd]);
+  const deals = useMemo(() => historyBars.map(bar => ({
+    ...bar,
+    t: intraday ? formatDateTime(bar.t * 1000) : dateFormat(bar.t * 1000, Mode.TimeStampToNumber) as number,
+  })), [historyBars, intraday]);
   const now = useFreshnessNow(historyUpdatedAt, HISTORY_REFRESH_INTERVAL_MS, marketSession);
   const historyState = useMemo(() => deriveMarketResourceState({ enabled: Boolean(id && perd), hasData: deals.length > 0, resolved: historyData !== undefined, isLoading, isValidating, error, updatedAt: historyUpdatedAt, marketSession, staleAfterMs: HISTORY_REFRESH_INTERVAL_MS, now }), [id, perd, deals.length, historyData, isLoading, isValidating, error, historyUpdatedAt, marketSession, now]);
   const { t } = useTranslation();
-  const latest = deals.at(-1);
-  const periodLabel = t(`Pages.Detail.summary.${perd === UrlTaPerdOptions.Hour ? "hour" : perd === UrlTaPerdOptions.Day ? "day" : "week"}`);
+  const latestIndex = historyBars.length - 1;
+  const latest = deals[latestIndex];
+  const periodLabel = t(`Pages.Detail.summary.${detailPeriodLabel[perd]}`);
   const chartSummary = t("a11y.chartSummary", {
     title: getChartTitle(CHART_CONFIG[current], t),
     period: periodLabel,
@@ -277,14 +266,16 @@ const FullscreenVerticalCarousel: React.FC = () => {
     <ThemeProvider theme={analysisTheme}>
       <PageContainer>
         <DetailQuoteHeader
-          symbol={id ?? ""}
+          symbol={routeId ?? ""}
           name={catalogName || historyData?.name}
-          latest={historyData?.data.at(-1)}
-          previousClose={historyData?.data.at(-2)?.c}
-          intraday={perd === UrlTaPerdOptions.Hour}
+          latest={historyBars[latestIndex]}
+          previousClose={historyBars[latestIndex - 1]?.c}
+          intraday={intraday}
+          source={perd === UrlTaPerdOptions.FifteenMinute ? t("Pages.Detail.quote.yahooTaiwanSource") : undefined}
         />
         <GlassBar
           perd={perd}
+          periods={periods}
           setPerd={handleSetPerd}
           current={current}
           goToSlide={goToSlide}

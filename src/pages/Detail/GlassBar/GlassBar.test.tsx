@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../../i18n";
 import { UrlTaPerdOptions } from "../../../types";
+import { detailPeriodsForSymbol } from "../detailPeriods";
 
 vi.mock("../Tooltip/Fundamental", () => ({
   default: () => <div>fundamental-content</div>,
@@ -24,6 +25,7 @@ const renderGlassBar = (onOpenDoc = vi.fn()) =>
           element={
             <GlassBar
               perd={UrlTaPerdOptions.Day}
+              periods={detailPeriodsForSymbol("2330")}
               setPerd={vi.fn()}
               current={0}
               goToSlide={vi.fn()}

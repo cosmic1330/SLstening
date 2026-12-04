@@ -762,6 +762,7 @@
       "quote": {
         "close": "Latest bar close",
         "previousBar": "Compared with the previous bar",
+        "yahooTaiwanSource": "Data from Yahoo Taiwan · TX front month",
         "chart": "Instrument analysis chart"
       },
       "chartAdvice": {
@@ -813,6 +814,7 @@
         "latest": ", latest O {{open}}, H {{high}}, L {{low}}, C {{close}}",
         "noLatest": ", no recent OHLC",
         "samples": "{{count}} samples",
+        "fifteenMinute": "15-minute",
         "hour": "hour",
         "day": "day",
         "week": "week"
@@ -874,6 +876,7 @@
         "next": "Next chart",
         "selectChart": "Select analysis chart",
         "period": "Chart period",
+        "fifteenMinuteShort": "15 min",
         "hourShort": "Hourly",
         "dayShort": "Daily",
         "weekShort": "Weekly",

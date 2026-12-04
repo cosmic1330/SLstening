@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it } from "vitest";
-import { UrlTaPerdOptions } from "../../types";
+import { FutureIds, UrlTaPerdOptions } from "../../types";
 import { carouselOwnsEvent, cycleDetailPeriod, shouldHandleDetailShortcut } from "./interaction";
 
 describe("carouselOwnsEvent", () => {
@@ -75,5 +75,10 @@ describe("cycleDetailPeriod", () => {
 
   it("cycles backwards from hour to week", () => {
     expect(cycleDetailPeriod(UrlTaPerdOptions.Hour, "ArrowLeft")).toBe(UrlTaPerdOptions.Week);
+  });
+
+  it("cycles through the 15-minute option on the Taiwan index future", () => {
+    expect(cycleDetailPeriod(UrlTaPerdOptions.Hour, "ArrowLeft", FutureIds.WTX)).toBe("15m");
+    expect(cycleDetailPeriod(UrlTaPerdOptions.Week, "ArrowRight", FutureIds.WTX)).toBe("15m");
   });
 });

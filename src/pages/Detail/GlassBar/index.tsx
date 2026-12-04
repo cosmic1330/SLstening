@@ -15,7 +15,7 @@ import {
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
-import { UrlTaPerdOptions } from "../../../types";
+import { detailPeriodLabel, type DetailPeriod } from "../detailPeriods";
 import Fundamental from "../Tooltip/Fundamental";
 import { CHART_CONFIG, getChartAdvice, getChartTitle } from "../constants/chartConfig";
 import ChartMenu from "./ChartMenu";
@@ -39,8 +39,9 @@ const actionSx = {
 };
 
 interface GlassBarProps {
-  perd: UrlTaPerdOptions;
-  setPerd: (perd: UrlTaPerdOptions) => void;
+  perd: DetailPeriod;
+  periods: readonly DetailPeriod[];
+  setPerd: (perd: DetailPeriod) => void;
   current: number;
   goToSlide: (index: number) => void;
   onOpenDoc: () => void;
@@ -49,6 +50,7 @@ interface GlassBarProps {
 
 const GlassBar: React.FC<GlassBarProps> = ({
   perd,
+  periods,
   setPerd,
   current,
   goToSlide,
@@ -111,7 +113,7 @@ const GlassBar: React.FC<GlassBarProps> = ({
             exclusive
             size="small"
             value={perd}
-            onChange={(_, next: UrlTaPerdOptions | null) => { if (next) setPerd(next); }}
+            onChange={(_, next: DetailPeriod | null) => { if (next) setPerd(next); }}
             aria-label={t("Pages.Detail.GlassBar.period")}
             sx={{
               "& .MuiToggleButton-root": {
@@ -131,15 +133,11 @@ const GlassBar: React.FC<GlassBarProps> = ({
               },
             }}
           >
-            <ToggleButton value={UrlTaPerdOptions.Hour}>
-              {t("Pages.Detail.GlassBar.hourShort")}
-            </ToggleButton>
-            <ToggleButton value={UrlTaPerdOptions.Day}>
-              {t("Pages.Detail.GlassBar.dayShort")}
-            </ToggleButton>
-            <ToggleButton value={UrlTaPerdOptions.Week}>
-              {t("Pages.Detail.GlassBar.weekShort")}
-            </ToggleButton>
+            {periods.map(period => (
+              <ToggleButton key={period} value={period}>
+                {t(`Pages.Detail.GlassBar.${detailPeriodLabel[period]}Short`)}
+              </ToggleButton>
+            ))}
           </ToggleButtonGroup>
 
           <Divider orientation="vertical" flexItem sx={{ mx: 1, borderColor: semanticTokens.analysis.divider }} />

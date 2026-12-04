@@ -34,8 +34,10 @@ import BaseCandlestickRectangle from "../../../components/RechartCustoms/BaseCan
 import { DealsContext } from "../../../context/DealsContext";
 import { useGapDetection } from "../../../hooks/useGapDetection";
 import useIndicatorSettings from "../../../hooks/useIndicatorSettings";
-import { UrlTaPerdOptions } from "../../../types";
+import type { UrlTaPerdOptions } from "../../../types";
 import { calculateIndicators } from "../../../utils/indicatorUtils";
+import { formatMarketTime } from "../../../utils/marketAnalysis";
+import { isDetailIntradayPeriod } from "../detailPeriods";
 import useToolbarSettings from "../GlassBar/useToolbarSettings";
 
 interface BolleanChartData extends Partial<{
@@ -335,8 +337,8 @@ export default function Bollean({
           }}
         >
           <p style={{ color: "#eee", margin: "0 0 5px 0" }}>
-            {perd === UrlTaPerdOptions.Hour
-              ? label
+            {isDetailIntradayPeriod(perd)
+              ? formatMarketTime(label)
               : dateFormat(label, Mode.NumberToString)}
           </p>
           {payload.map((entry: any, index: number) => {

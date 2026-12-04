@@ -105,6 +105,7 @@ export default function Ichimoku({ perd }: { perd: UrlTaPerdOptions }) {
   const timeframeLabel = useMemo(() => {
     switch (perd) {
       case UrlTaPerdOptions.Day: return "26 個交易日後";
+      case UrlTaPerdOptions.FifteenMinute: return "26 根 15 分 K 後";
       case UrlTaPerdOptions.Hour: return "26 根小時 K 後";
       case UrlTaPerdOptions.Week: return "26 週後";
       default: return "26 期後";

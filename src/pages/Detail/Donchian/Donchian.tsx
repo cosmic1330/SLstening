@@ -37,6 +37,7 @@ import { DealsContext } from "../../../context/DealsContext";
 import { useGapDetection } from "../../../hooks/useGapDetection";
 import useIndicatorSettings from "../../../hooks/useIndicatorSettings";
 import { calculateChannel } from "../../../utils/channelUtils";
+import { formatMarketTime } from "../../../utils/marketAnalysis";
 import {
   calculateIndicators,
   EnhancedDealData,
@@ -410,6 +411,7 @@ export default function Donchian({
   // Helper to format YYYYMMDD number to Date string
   const formatDateTick = (tick: number | string) => {
     const str = tick.toString();
+    if (/^\d{12}$/.test(str)) return formatMarketTime(str);
     if (str.length === 8) {
       return `${str.slice(0, 4)}/${str.slice(4, 6)}/${str.slice(6)}`;
     }

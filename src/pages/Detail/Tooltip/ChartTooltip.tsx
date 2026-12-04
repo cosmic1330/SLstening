@@ -2,10 +2,12 @@ import { Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { normalizeLanguage } from "../../../i18n";
 import { semanticTokens } from "../../../theme";
+import { formatMarketTime } from "../../../utils/marketAnalysis";
 
 // Helper to format YYYYMMDD number to Date string
 const formatDateTick = (tick: number | string) => {
   const str = tick.toString();
+  if (/^\d{12}$/.test(str)) return formatMarketTime(str);
   if (str.length === 8) {
     return `${str.slice(0, 4)}/${str.slice(4, 6)}/${str.slice(6)}`;
   }

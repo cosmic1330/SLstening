@@ -1,4 +1,4 @@
-import { UrlTaPerdOptions } from "../../types";
+import { detailPeriodsForSymbol, type DetailPeriod } from "./detailPeriods";
 
 const WHEEL_INTERACTIVE_SELECTOR = [
   "input",
@@ -25,12 +25,6 @@ const KEYBOARD_INTERACTIVE_SELECTOR = [
   "[role~='listbox']",
   "[role~='slider']",
 ].join(",");
-
-const DETAIL_PERIODS = [
-  UrlTaPerdOptions.Hour,
-  UrlTaPerdOptions.Day,
-  UrlTaPerdOptions.Week,
-] as const;
 
 type DetailShortcutEvent = Pick<
   KeyboardEvent,
@@ -60,12 +54,14 @@ export function shouldHandleDetailShortcut(event: DetailShortcutEvent) {
 }
 
 export function cycleDetailPeriod(
-  period: UrlTaPerdOptions,
+  period: DetailPeriod,
   direction: "ArrowLeft" | "ArrowRight",
+  symbol?: string,
 ) {
-  const currentIndex = DETAIL_PERIODS.indexOf(period as (typeof DETAIL_PERIODS)[number]);
+  const periods = detailPeriodsForSymbol(symbol);
+  const currentIndex = periods.indexOf(period);
   const offset = direction === "ArrowRight" ? 1 : -1;
-  const nextIndex = (currentIndex + offset + DETAIL_PERIODS.length) % DETAIL_PERIODS.length;
+  const nextIndex = (currentIndex + offset + periods.length) % periods.length;
 
-  return DETAIL_PERIODS[nextIndex];
+  return periods[nextIndex];
 }

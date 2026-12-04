@@ -193,27 +193,28 @@ export const useIchimokuData = (
     // 5. Future Projection (26 Bars) - Move BEFORE signal calculation
     const lastData = enrichedData[enrichedData.length - 1];
     if (lastData) {
-      let currentDate = parseTradeTime(lastData.t as number, perd);
+      let currentDate = perd === UrlTaPerdOptions.FifteenMinute ? null : parseTradeTime(lastData.t, perd);
 
       for (let k = 1; k <= 26; k++) {
-        currentDate = getNextTradingTime(currentDate, perd);
         const sourceIdx = enrichedData.length - 26 + (k - 1);
         const source =
           sourceIdx < enrichedData.length ? enrichedData[sourceIdx] : null;
 
-        let nextT: number;
-        if (perd === UrlTaPerdOptions.Hour) {
-          const y = currentDate.getFullYear();
-          const month = String(currentDate.getMonth() + 1).padStart(2, "0");
-          const day = String(currentDate.getDate()).padStart(2, "0");
-          const hour = String(currentDate.getHours()).padStart(2, "0");
-          const min = String(currentDate.getMinutes()).padStart(2, "0");
-          nextT = parseInt(`${y}${month}${day}${hour}${min}`, 10);
-        } else {
-          nextT = dateFormat(
-            currentDate.getTime(),
-            Mode.TimeStampToNumber,
-          ) as number;
+        // Intraday projections count future bars. Exact dates depend on the next
+        // published session, so 15-minute cloud slots use bar offsets.
+        let nextT: number | string = `+${k} K`;
+        if (currentDate) {
+          currentDate = getNextTradingTime(currentDate, perd);
+          if (perd === UrlTaPerdOptions.Hour) {
+            const y = currentDate.getFullYear();
+            const month = String(currentDate.getMonth() + 1).padStart(2, "0");
+            const day = String(currentDate.getDate()).padStart(2, "0");
+            const hour = String(currentDate.getHours()).padStart(2, "0");
+            const min = String(currentDate.getMinutes()).padStart(2, "0");
+            nextT = parseInt(`${y}${month}${day}${hour}${min}`, 10);
+          } else {
+            nextT = dateFormat(currentDate.getTime(), Mode.TimeStampToNumber) as number;
+          }
         }
 
         chartRows.push({

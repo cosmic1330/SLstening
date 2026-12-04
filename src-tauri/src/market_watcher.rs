@@ -1,4 +1,5 @@
 use crate::error::AppError;
+use chrono::{Datelike, FixedOffset, Timelike, Weekday};
 use dashmap::DashMap;
 use dashmap::DashSet;
 use serde::{Deserialize, Serialize};
@@ -1281,8 +1282,20 @@ pub(crate) async fn fetch_history_data(
         .text()
         .await
         .map_err(|e| AppError::Unknown(e.to_string()))?;
+    parse_history_response(
+        &body,
+        symbol,
+        period == "15m" && decoded_symbol.eq_ignore_ascii_case("WTX&.TW"),
+    )
+}
+
+fn parse_history_response(
+    body: &str,
+    symbol: &str,
+    wtx_15m: bool,
+) -> Result<MarketHistory, AppError> {
     let v: serde_json::Value =
-        serde_json::from_str(&body).map_err(|e| AppError::Serialization(e.to_string()))?;
+        serde_json::from_str(body).map_err(|e| AppError::Serialization(e.to_string()))?;
 
     let item = if v.is_array() { &v[0] } else { &v };
     let chart = &item["chart"];
@@ -1300,6 +1313,20 @@ pub(crate) async fn fetch_history_data(
     };
 
     let meta = &result_node["meta"];
+    let volume_multiplier = if wtx_15m {
+        if meta["symbol"].as_str() != Some("WTX&")
+            || meta["dataGranularity"].as_str() != Some("15m")
+        {
+            return Err(AppError::Unknown("UNEXPECTED_WTX_15M_SERIES".to_string()));
+        }
+        let scale = meta["scale"]
+            .as_u64()
+            .filter(|scale| *scale <= 6)
+            .ok_or_else(|| AppError::Unknown("INVALID_WTX_VOLUME_SCALE".to_string()))?;
+        Some(10_f64.powi(scale as i32))
+    } else {
+        None
+    };
     let indicators = &result_node["indicators"]["quote"][0];
 
     let opens = indicators["open"].as_array();
@@ -1332,6 +1359,12 @@ pub(crate) async fn fetch_history_data(
             );
             if let (Some(open), Some(close), Some(high), Some(low), Some(volume), Some(time)) = row
             {
+                let (time, volume) = match volume_multiplier {
+                    Some(multiplier) => {
+                        (wtx_15m_trade_timestamp(time), (volume * multiplier).round())
+                    }
+                    None => (time, volume),
+                };
                 history_data.push(HistoryPoint {
                     t: time,
                     o: open,
@@ -1378,6 +1411,7 @@ pub(crate) async fn fetch_history_data(
     let name = meta["longName"]
         .as_str()
         .or_else(|| meta["shortName"].as_str())
+        .or_else(|| meta["name"].as_str().filter(|_| wtx_15m))
         .map(|s| s.to_string());
 
     Ok(MarketHistory {
@@ -1387,6 +1421,23 @@ pub(crate) async fn fetch_history_data(
         price,
         change,
     })
+}
+
+fn wtx_15m_trade_timestamp(timestamp: i64) -> i64 {
+    let Some(time) = chrono::DateTime::from_timestamp(timestamp, 0) else {
+        return timestamp;
+    };
+    let taipei = time.with_timezone(&FixedOffset::east_opt(8 * 3600).unwrap());
+    let seconds = taipei.num_seconds_from_midnight();
+    // Yahoo places Friday's night session before Monday's day session.
+    // The exchange tape gives its actual times as Friday 15:00 to Saturday 05:00.
+    if (taipei.weekday() == Weekday::Sun && seconds >= 15 * 3600)
+        || (taipei.weekday() == Weekday::Mon && seconds <= 5 * 3600)
+    {
+        timestamp - chrono::Duration::days(2).num_seconds()
+    } else {
+        timestamp
+    }
 }
 
 /// Return whether a provider symbol belongs to Yahoo's global endpoint.
@@ -1751,6 +1802,55 @@ mod tests {
         let mixed = classify_warmup_symbols(&["2330".into(), "AAPL".into()]);
         assert_eq!(mixed.taiwan, vec![vec!["2330".to_string()]]);
         assert_eq!(mixed.global, vec!["AAPL".to_string()]);
+    }
+
+    #[test]
+    fn wtx_fifteen_minute_yahoo_history_restores_weekend_night_dates_and_lots() {
+        let timestamp = |date: &str| {
+            chrono::DateTime::parse_from_rfc3339(date)
+                .unwrap()
+                .timestamp()
+        };
+        let body = serde_json::json!([{"chart": {
+            "meta": { "symbol": "WTX&", "dataGranularity": "15m", "scale": 3 },
+            "timestamp": [
+                timestamp("2026-11-27T13:45:00+08:00"),
+                timestamp("2026-11-29T15:15:00+08:00"),
+                timestamp("2026-11-30T05:00:00+08:00"),
+                timestamp("2026-11-30T09:00:00+08:00"),
+                timestamp("2026-11-30T15:15:00+08:00")
+            ],
+            "indicators": { "quote": [{
+                "open": [39400, 39350, 39147, 40005, 41297],
+                "high": [39480, 39377, 39195, 40200, 41343],
+                "low": [39330, 39200, 39147, 40000, 41200],
+                "close": [39470, 39222, 39153, 40190, 41271],
+                "volume": [1.31, 0.825, 0.172, 2.015, 0.812]
+            }]}
+        }}]);
+
+        let result = super::parse_history_response(&body.to_string(), "WTX%26.TW", true).unwrap();
+        let times: Vec<_> = result.data.iter().map(|bar| bar.t).collect();
+        assert_eq!(
+            times,
+            [
+                timestamp("2026-11-27T13:45:00+08:00"),
+                timestamp("2026-11-27T15:15:00+08:00"),
+                timestamp("2026-11-28T05:00:00+08:00"),
+                timestamp("2026-11-30T09:00:00+08:00"),
+                timestamp("2026-11-30T15:15:00+08:00")
+            ]
+        );
+        assert_eq!(result.data[1].v, 825.0);
+        assert_eq!(result.data[2].v, 172.0);
+        assert_eq!(result.data[1].c, 39222.0);
+    }
+
+    #[test]
+    fn wtx_fifteen_minute_yahoo_history_rejects_a_different_instrument() {
+        let body = r#"{"chart":{"meta":{"symbol":"WMT&","dataGranularity":"15m","scale":3}}}"#;
+        let error = super::parse_history_response(body, "WTX%26.TW", true).unwrap_err();
+        assert!(error.to_string().contains("UNEXPECTED_WTX_15M_SERIES"));
     }
 
     #[test]

@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UrlTaPerdOptions } from "../../../types";
 import { CHART_CONFIG, getChartLabel, getChartTitle } from "../constants/chartConfig";
+import { isDetailIntradayPeriod } from "../detailPeriods";
 
 interface ChartMenuProps {
   current: number;
@@ -18,7 +19,7 @@ const ChartMenu: React.FC<ChartMenuProps> = ({ current, goToSlide, perd }) => {
   const open = Boolean(anchorEl);
   const activeTitle = getChartTitle(CHART_CONFIG[current], t);
   const highlightedHorizon =
-    perd === UrlTaPerdOptions.Hour ? "short" : "mediumLong";
+    isDetailIntradayPeriod(perd) ? "short" : "mediumLong";
 
   const handleSelect = (index: number) => {
     goToSlide(index);

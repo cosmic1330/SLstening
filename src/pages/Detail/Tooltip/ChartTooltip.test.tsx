@@ -8,6 +8,11 @@ beforeEach(async () => {
   await i18n.changeLanguage("zh-TW");
 });
 
+it("shows the time of a 15-minute candle in the shared tooltip", () => {
+  render(<ChartTooltip active label={202612041515} payload={[{ payload: { c: 40000 }, dataKey: "c", value: 40000, name: "收" }]} />);
+  expect(screen.getByText("2026-12-04 15:15")).toBeTruthy();
+});
+
 describe("Ichimoku tooltip", () => {
   it("explains the current cloud, baseline, and thickness separately", () => {
     const data = {

@@ -209,6 +209,7 @@ export enum UrlType {
 export enum UrlTaPerdOptions {
   OneMinute = "1m",
   FiveMinute = "5m",
+  FifteenMinute = "15m",
   ThirtyMinute = "30m",
   Hour = "60m",
   Day = "d",

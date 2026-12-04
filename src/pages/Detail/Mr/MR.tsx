@@ -21,6 +21,7 @@ import { DivergenceSignalType, UrlTaPerdOptions } from "../../../types";
 import detectMacdDivergence from "../../../utils/detectMacdDivergence";
 import detectRsiDivergence from "../../../utils/detectRsiDivergence";
 import { calculateIndicators } from "../../../utils/indicatorUtils";
+import { isDetailIntradayPeriod } from "../detailPeriods";
 import ChartTooltip from "../Tooltip/ChartTooltip";
 
 const MR_RSI_PERIOD = 10;
@@ -144,7 +145,7 @@ export default function MR({
 
   const chartData = useMemo((): MrChartData[] => {
     const data = calculateIndicators(deals, { ...settings, rsi: MR_RSI_PERIOD });
-    const isHourly = perd === UrlTaPerdOptions.Hour;
+    const isIntraday = isDetailIntradayPeriod(perd);
     let oversoldStreak = 0;
 
     return data
@@ -158,9 +159,9 @@ export default function MR({
           earlierOsc > previousOsc && previousOsc > osc;
         let rsiCrossColor: string | null = null;
         if (perd !== UrlTaPerdOptions.Day && previousRsi !== null && rsiVal !== null) {
-          if (previousRsi > 75 && rsiVal < 75 && (!isHourly || oscDecreasing)) {
+          if (previousRsi > 75 && rsiVal < 75 && (!isIntraday || oscDecreasing)) {
             rsiCrossColor = "#4caf50";
-          } else if (previousRsi < 25 && rsiVal > 25 && (!isHourly || oversoldStreak >= 3)) {
+          } else if (previousRsi < 25 && rsiVal > 25 && (!isIntraday || oversoldStreak >= 3)) {
             rsiCrossColor = "#f44336";
           }
         }

@@ -36,6 +36,284 @@
     "mcp": "AI connection",
     "mcpWithStatus": "AI connection ({{status}})"
   },
+  "regime": {
+    "swing": {
+      "heading": "Is there a trade for the next 3–5 trading days?",
+      "summary": "Use weeks for direction, daily sessions for the trade, and hours for entry timing.",
+      "levels": "Three prices to watch for this swing",
+      "entry": "Possible entry prices",
+      "noEntry": "Wait",
+      "noEntryDetail": "The minimum entry is already above the price limit.",
+      "entryDetail": "Wait for confirmation and skip entries above the limit.",
+      "invalidation": "A close here or below cancels the setup",
+      "invalidationDetail": "Price breaks below the last three sessions' low.",
+      "target": "First upside target",
+      "high": "Highest price of the prior five sessions.",
+      "range": "An estimate from the recent breakout and typical price movement.",
+      "distance": "From the last close ({{close}}), there are {{room}} points of upside and {{risk}} points to invalidation. Look for at least twice as much upside as downside.",
+      "expiredTarget": "The last close ({{close}}) has already reached the first target. Wait for a fresh setup.",
+      "exitTime": "Recheck progress on trading day 3. Reassess on day 5 instead of extending the original short-term plan.",
+      "frames": [
+        "Weekly · Direction",
+        "Daily · Recent trend",
+        "Hourly · Entry timing"
+      ],
+      "direction": {
+        "up": "Strengthening",
+        "down": "Weakening",
+        "mixed": "Mixed",
+        "missing": "Unconfirmed"
+      },
+      "dayEvidence": "Last 3 sessions {{three}} points · Last 5 {{five}} points",
+      "hoursNote": "Uses two consecutive completed hours in the same session.",
+      "weeksNote": "Compares the last three completed trading weeks.",
+      "reason": {
+        "shortWeak": "Wait for the three- and five-session moves to turn up and the close to hold its five-session average.",
+        "room": "Direction is positive, but there is too little room to the target. Wait.",
+        "weekMissing": "There is not enough weekly history yet. Wait.",
+        "weekDown": "The recent sessions rose, but the weekly trend is still weak. Wait.",
+        "volatile": "Prices are swinging widely or have risen too fast. Wait for them to settle.",
+        "conflict": "Another market is moving strongly the other way. Wait.",
+        "hourMissing": "There is room to the target. Wait for two completed hourly bars.",
+        "hourWeak": "There is room to the target, but the hourly closes are not rising yet. Wait.",
+        "marketMissing": "Other markets have not confirmed the move. Wait.",
+        "ready": "Weekly, daily and hourly direction support the setup, with room to the target.",
+        "readyMixed": "Daily and hourly prices are rising. The weekly trend is mixed, so start small."
+      },
+      "up": "Consider entry only on a close between {{low}} and {{high}} that has hourly and cross-market support. Above the limit, wait.",
+      "noWindow": "Wait for more space between the entry and target before calculating a new entry.",
+      "down": "A close at or below {{price}} breaks the recent low. Cancel the setup.",
+      "steady": "Wait for the next close if price or the hourly trend has not confirmed. Reassess by trading day 5.",
+      "supportTest": "A close at or below {{price}} breaks the recent low.",
+      "review": "Use closes from the same session. A price gap can increase the actual distance."
+    },
+  "closeMove": "Change from prior same session: {{change}} pts",
+  "txMove": "TX over five sessions: {{move}}",
+  "waitConflict": "Another market is moving in the opposite direction. Wait for a clearer move.",
+  "waitMarket": "Other markets do not confirm the move yet. Wait for another close.",
+  "waitLate": "This move is mature or slowing. Wait before entering.",
+  "technicalPlain": "RSI measures momentum, MACD shows how it is changing, and ATR estimates a typical session's price range.",
+  "tests": {
+    "qian": [
+      "The session closes below the 5-session average of {{ma5}}.",
+      "The MACD histogram stops rising.",
+      "The direction score drops below +4."
+    ],
+    "kun": [
+      "The close leaves the recent range.",
+      "Volume climbs above the prior 20-session average.",
+      "The direction score rises above +1 or falls below −1."
+    ],
+    "zhen": [
+      "The close falls below {{up}}.",
+      "Volume falls below 1.5× usual and no longer supports the breakout.",
+      "The gain shrinks below one typical price range."
+    ],
+    "xun": [
+      "The session closes below the 20-session average of {{ma20}}.",
+      "The 20-session average stops rising.",
+      "The direction score leaves the +2 to +3 range."
+    ],
+    "kan": [
+      "The range falls back toward normal for the past 60 sessions.",
+      "The direction score rises above −3.",
+      "The close breaks above {{up}} on increasing volume."
+    ],
+    "li": [
+      "TX and the other markets move in the same direction over five sessions.",
+      "TX's five-session move falls below its typical price range.",
+      "The comparison market's opposing move falls below its usual range."
+    ],
+    "gen": [
+      "The close recovers above the 5-session average of {{ma5}}.",
+      "The MACD histogram moves above zero again.",
+      "Five-session momentum stops weakening."
+    ],
+    "dui": [
+      "RSI falls below 75 and the market cools.",
+      "Price returns to within two typical ranges of the 20-session average.",
+      "The rise accelerates again with high volume."
+    ]
+  },
+    "select": "Choose an analysis method",
+    "first": "Master One",
+    "second": "Master Two",
+    "title": "TX futures market check",
+    "scope": "Use prices, trading activity and other markets to decide what to do now.",
+    "decision": "What should I do now?",
+    "position": "No open position",
+    "positionInfo": "You are starting without a TX futures position.",
+    "day": "Day session",
+    "night": "Night session",
+    "using": "Based on the {{session}}",
+    "loading": "Looking for the latest completed session…",
+    "missing": "No usable TX futures close is available yet.",
+    "error": "The refresh failed. Wait for fresh data.",
+    "previous": "The last successfully loaded quotes are shown below.",
+    "short": "This session needs at least {{need}} bars. {{have}} are available.",
+    "market": "Latest market prices",
+    "noSession": "No data yet for this session.",
+    "noData": "Insufficient data",
+    "noVolume": "Volume is unavailable",
+    "notComparable": "Excluded from comparison",
+    "noMatch": "Mixed signals",
+    "noMatchNote": "None of the full rules match yet.",
+    "classification": "What is the market doing?",
+    "main": "Main state",
+    "secondary": "Also matches",
+    "confidence": "Evidence {{score}}/100 · {{label}}",
+    "confidenceScale": [
+      "Low",
+      "Medium",
+      "Medium-high",
+      "High"
+    ],
+    "confidenceNote": "This score measures the strength of the evidence and is not calibrated on historical outcomes.",
+    "evidence": [
+      "Price direction",
+      "Momentum",
+      "Trading activity",
+      "Other markets"
+    ],
+    "phase": "How far along is the trend?",
+    "phaseUnknown": "Trend stage is unclear",
+    "phaseNames": [
+      "1 · Just starting",
+      "2 · Holding up",
+      "3 · Picking up speed",
+      "4 · More participation",
+      "5 · Mature trend",
+      "6 · Losing steam"
+    ],
+    "phaseDetail": "Price has stayed on one side of its 20-session average for {{streak}} sessions, with {{breakouts}} breakouts in the last 10.",
+    "phaseDetail2": "Five-session momentum slope: {{slope}} per session. Volume: {{ratio}}× usual. Distance from the 20-session average: {{distance}}× the usual range.",
+    "score": "How is the score calculated?",
+    "scoreKeys": [
+      "Price direction T",
+      "Momentum M",
+      "Volume Q",
+      "Direction score S"
+    ],
+    "scoreNote": "Add the three scores. The range is −6 to +6. A higher score indicates stronger recent direction.",
+    "technical": "See the inputs",
+    "levels": "Which prices should I watch?",
+    "levelKeys": [
+      "Breaks higher",
+      "Falls out of range",
+      "Watch range"
+    ],
+    "levelsNote": "Use the close of the same session. Crossing the prior 20-session high or low takes price outside its recent range.",
+    "invalidate": "For a possible entry, this setup is invalid if the session closes below {{price}} points.",
+    "thesis": "The reasoning (timing, position, thesis)",
+    "facts": "Observed",
+    "factText": "The session closes, volume and the indicators shown here.",
+    "assumption": "To confirm",
+    "assumptionText": "Whether price holds and trading activity and other markets confirm the move.",
+    "thesisInvalid": "When to reconsider",
+    "thesisInvalidText": "Review the assessment if any of the tests below fail.",
+    "priceFacts": "Company fundamentals and market expectations are outside this assessment.",
+    "scenarios": "What could happen next?",
+    "nextKeys": [
+      "Moves higher",
+      "Moves lower",
+      "Stays in range"
+    ],
+    "up": "A close at or above {{price}}, at least 1.5× usual volume, and no strong opposing move in other markets.",
+    "down": "A close at or below {{price}} with at least 1.2× usual volume. Check whether other markets weaken too.",
+    "steady": "A close between {{low}} and {{high}}, no jump in volume, and no new divergence.",
+    "continuation": "Watch whether the current state, {{name}}, holds.",
+    "counter": "What would change this assessment?",
+    "counterText": [
+      "{{price}}",
+      "The close changes direction with volume at least 1.5× usual.",
+      "TSMC, TAIEX or Nasdaq starts moving strongly the other way."
+    ],
+    "counterPrice": "The close leaves the {{low}}–{{high}} watch range.",
+    "detailsKeys": [
+      "Open",
+      "High",
+      "Low",
+      "Last trade",
+      "Settlement",
+      "Volume"
+    ],
+    "prices": [
+      "5-session mean",
+      "10-session mean",
+      "20-session mean",
+      "60-session mean",
+      "Prior 5-session avg. volume",
+      "Prior 20-session avg. volume",
+      "Relative volume"
+    ],
+    "marketNames": {
+      "tsmc": "TSMC",
+      "taiex": "TAIEX",
+      "nasdaq": "Nasdaq Composite"
+    },
+    "marketComparison": "Where are other markets moving?",
+    "marketMove": "Last five sessions {{move}}",
+    "pastClose": "Close {{period}} sessions ago",
+    "since": "Change since then {{change}} pts",
+    "divergence": "Strong divergence",
+    "tradeDate": "Trade date {{date}} · {{contract}} contract",
+    "taipei": "Times are shown in Taipei time.",
+    "notes": "Trigrams describe the current market. Account size and acceptable loss determine risk and position size.",
+    "actions": {
+      "wait": "Wait",
+      "trial": "Try a small position",
+      "build": "Build in stages",
+      "buy": "Buy"
+    },
+    "actionNote": {
+      "wait": "Stay on the sidelines until another close gives clearer evidence.",
+      "trial": "The breakout has held. If you enter, start small.",
+      "build": "The trend is improving. If you enter, spread the entries out.",
+      "buy": "The current uptrend has strong support. Set your risk limit first."
+    },
+    "states": {
+      "qian": [
+        "Qian",
+        "Strong rise",
+        "Price sits above its moving averages and momentum is strengthening."
+      ],
+      "kun": [
+        "Kun",
+        "Quiet range",
+        "Price stays in a narrow range and trading activity is low."
+      ],
+      "zhen": [
+        "Zhen",
+        "Sudden breakout",
+        "The close cleared the prior 20-session high on a large move and high volume."
+      ],
+      "xun": [
+        "Xun",
+        "Gradual improvement",
+        "Price is above its 20-session average, which is rising."
+      ],
+      "kan": [
+        "Kan",
+        "Volatile and weak",
+        "The range is unusually large and the direction score is weak."
+      ],
+      "li": [
+        "Li",
+        "Markets diverge",
+        "TX and another market moved strongly in opposite directions over five sessions."
+      ],
+      "gen": [
+        "Gen",
+        "Rise losing steam",
+        "The earlier rise is weakening, and price or momentum broke a short-term threshold."
+      ],
+      "dui": [
+        "Dui",
+        "Stretched and slowing",
+        "The price is far above average. Volume is high while the rise is slowing."
+      ]
+    }
+  },
   "guayao": {
     "title": "I Ching × Taiwan Index Futures",
     "scope": "TAIFEX regular-session close · next {{days}} trading days",

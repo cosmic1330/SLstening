@@ -27,6 +27,10 @@ export const TX_DAILY_REFRESH_INTERVAL_MS = 15 * 60_000;
 const TX_DAILY_SWR_KEY = "guayao/tx-daily";
 
 type RawTxDailyBar = Omit<TxDailyBar, "adjustment">;
+type Session = "day" | "night";
+type RawTxSessionBar = RawTxDailyBar & { session: Session; volume: number; settlement?: number };
+export type TxSessionBar = TxDailyBar & Omit<RawTxSessionBar, keyof RawTxDailyBar> & { closedAt: number };
+export type TxSessions = Record<Session, TxSessionBar[]>;
 
 const finite = (value: string | undefined) => {
   if (value === undefined) return undefined;
@@ -85,7 +89,7 @@ const parseCsvRows = (text: string) => {
   return rows;
 };
 
-const parseDocument = (text: string): RawTxDailyBar[] => {
+const parseDocument = (text: string): RawTxSessionBar[] => {
   const rows = parseCsvRows(text);
   if (!rows.length) return [];
   const headers = rows[0].map((header) => header.replace(/^\uFEFF/, "").trim());
@@ -98,16 +102,18 @@ const parseDocument = (text: string): RawTxDailyBar[] => {
   const lowIndex = headers.indexOf("最低價");
   const closeIndex = headers.findIndex(header => header === "收盤價" || header === "最後成交價");
   const volumeIndex = headers.findIndex(header => header === "成交量" || header === "*成交量");
+  const settlementIndex = headers.indexOf("結算價");
 
   if ([dateIndex, contractIndex, monthIndex, sessionIndex, openIndex, highIndex, lowIndex, closeIndex, volumeIndex].some((index) => index < 0)) {
     throw new Error("Invalid TAIFEX TX daily CSV columns");
   }
 
-  const result: RawTxDailyBar[] = [];
+  const result: RawTxSessionBar[] = [];
   for (const row of rows.slice(1)) {
     const contractName = row[contractIndex]?.trim();
-    const session = row[sessionIndex]?.trim();
-    if (contractName !== "TX" || session !== "一般") continue;
+    const label = row[sessionIndex]?.trim();
+    const session = label === "一般" ? "day" : label === "盤後" || label === "夜盤" ? "night" : undefined;
+    if (contractName !== "TX" || !session) continue;
     const contract = row[monthIndex]?.trim() ?? "";
     if (!/^\d{6}$/.test(contract) || Number(contract.slice(4, 6)) < 1 || Number(contract.slice(4, 6)) > 12) continue;
     const t = parseDate(row[dateIndex]);
@@ -116,8 +122,10 @@ const parseDocument = (text: string): RawTxDailyBar[] => {
     const l = finite(row[lowIndex]);
     const c = finite(row[closeIndex]);
     const volume = finite(row[volumeIndex]);
-    if (t === undefined || o === undefined || h === undefined || l === undefined || c === undefined || volume === undefined || volume <= 0) continue;
-    result.push({ t, contract, o, h, l, c });
+    if (t === undefined || o === undefined || h === undefined || l === undefined || c === undefined || volume === undefined ||
+        volume <= 0 || l <= 0 || l > Math.min(o, c) || h < Math.max(o, c)) continue;
+    const settlement = finite(row[settlementIndex]);
+    result.push({ t, contract, o, h, l, c, session, volume, settlement });
   }
   return result;
 };
@@ -143,7 +151,7 @@ export const getTxDailyQueryWindows = (now = new Date()): [TxDailyQueryWindow, T
 
 /** Parse official Big5 CSV documents and build a causally adjusted front-month series. */
 export const parseTxDailyCsv = (documents: string | readonly string[]): TxDailyBar[] => {
-  const raw = (Array.isArray(documents) ? documents : [documents]).flatMap(parseDocument);
+  const raw = (typeof documents === "string" ? [documents] : documents).flatMap(parseDocument).filter(bar => bar.session === "day");
   const byDate = new Map<number, RawTxDailyBar[]>();
   for (const bar of raw) {
     const day = byDate.get(bar.t);
@@ -166,9 +174,65 @@ export const parseTxDailyCsv = (documents: string | readonly string[]): TxDailyB
       adjustment += previous.c - priorNew.c;
     }
     previous = bar;
-    return { ...bar, o: bar.o + adjustment, h: bar.h + adjustment, l: bar.l + adjustment, c: bar.c + adjustment, adjustment };
+    return { t: bar.t, contract: bar.contract, o: bar.o + adjustment, h: bar.h + adjustment, l: bar.l + adjustment, c: bar.c + adjustment, adjustment };
   });
 };
+
+export function parseTxSessions(documents: string | readonly string[]): TxSessions {
+  const rows = (typeof documents === "string" ? [documents] : documents).flatMap(parseDocument);
+  const bySession = { day: new Map<number, RawTxSessionBar[]>(), night: new Map<number, RawTxSessionBar[]>() };
+  for (const row of rows) {
+    const group = bySession[row.session];
+    const sameDate = group.get(row.t);
+    if (sameDate) sameDate.push(row);
+    else group.set(row.t, [row]);
+  }
+  const dates = [...new Set([...bySession.day.keys(), ...bySession.night.keys()])].sort((a, b) => a - b);
+  const sessions: TxSessions = { day: [], night: [] };
+  let previousDay: number | undefined;
+  for (const date of dates) {
+    for (const session of ["night", "day"] as const) {
+      const candidates = bySession[session].get(date);
+      if (!candidates?.length || (session === "night" && previousDay === undefined)) continue;
+      const row = candidates.sort((a, b) => a.contract.localeCompare(b.contract))[0];
+      const bars = sessions[session];
+      const previous = bars[bars.length - 1];
+      let adjustment = previous?.adjustment ?? 0;
+      if (previous && previous.contract !== row.contract) {
+        const overlap = bySession[session].get(previous.t)?.find(quote => quote.contract === row.contract);
+        if (overlap) adjustment = previous.c - overlap.c;
+        else {
+          // There is no comparable price across this roll. Start a fresh series.
+          bars.length = 0;
+          adjustment = 0;
+        }
+      }
+      const calendarDate = session === "night" ? previousDay! : date;
+      const year = Math.floor(calendarDate / 10000);
+      const month = Math.floor(calendarDate / 100) % 100 - 1;
+      const day = calendarDate % 100;
+      const expirationWednesday = String(date).slice(0, 6) === row.contract &&
+        day >= 15 && day <= 21 && new Date(Date.UTC(year, month, day)).getUTCDay() === 3;
+      const closedAt = session === "night" ? Date.UTC(year, month, day, 21) :
+        Date.UTC(year, month, day, 5, expirationWednesday ? 30 : 45);
+      bars.push({ ...row, closedAt, adjustment, o: row.o + adjustment, h: row.h + adjustment,
+        l: row.l + adjustment, c: row.c + adjustment });
+    }
+    if (bySession.day.has(date)) previousDay = date;
+  }
+  return sessions;
+}
+
+export function getTxSessionQueryWindows(now = new Date()): TxDailyQueryWindow[] {
+  const parts = getTaipeiDateTimeParts(now);
+  if (!parts) throw new Error("Invalid Taipei date");
+  // The first row after a weekend can carry the next business day's date.
+  const end = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + 7));
+  return Array.from({ length: 6 }, (_, index) => ({
+    start: formatDate(addDays(end, -29 - index * 30)),
+    end: formatDate(addDays(end, -index * 30)),
+  }));
+}
 
 export const fetchTxDailyWindow = async (window: TxDailyQueryWindow) => {
   const body = new URLSearchParams({
@@ -191,6 +255,20 @@ let dailyRequest: Promise<TxDailyBar[]> | undefined;
 export const fetchTxDaily = () => dailyRequest ??= Promise.all(getTxDailyQueryWindows().map(fetchTxDailyWindow))
   .then(parseTxDailyCsv)
   .finally(() => { dailyRequest = undefined; });
+
+let sessionArchive: { key: string; documents: string[] } | undefined;
+
+export async function fetchTxSessions() {
+  const [recent, ...history] = getTxSessionQueryWindows();
+  const key = history[0].end;
+  const [latest, documents] = await Promise.all([
+    fetchTxDailyWindow(recent),
+    sessionArchive?.key === key ? sessionArchive.documents : Promise.all(history.map(fetchTxDailyWindow)),
+  ]);
+  const sessions = parseTxSessions([...documents, latest]);
+  sessionArchive = { key, documents };
+  return sessions;
+}
 
 export default function useTxDaily(): { bars: TxDailyBar[] | undefined; state: MarketResourceState; retry: () => void } {
   const [updatedAt, setUpdatedAt] = useState<number>();

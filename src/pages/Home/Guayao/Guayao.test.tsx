@@ -6,7 +6,7 @@ import Guayao from ".";
 import type { TxDailyBar } from "./txDaily";
 
 const mock = vi.hoisted(() => ({ history: vi.fn() }));
-vi.mock("./txDaily", () => ({ default: mock.history }));
+vi.mock("./txDaily", async importOriginal => ({ ...await importOriginal<typeof import("./txDaily")>(), default: mock.history }));
 
 beforeEach(async () => { await i18n.changeLanguage("zh-tw"); });
 
@@ -15,6 +15,18 @@ const closes = [...Array.from({ length: 14 }, (_, i) => 1000 - i * 4), 950, 960,
 const bars: TxDailyBar[] = closes.map((c, i) => ({
   t: 20261102 + i, contract: "202611", o: c + 1, h: c + 10, l: c - 10, c, adjustment: 0,
 }));
+
+it("opens the second master's report and returns to the first master's reading", () => {
+  mock.history.mockReturnValue({ bars, state: ready, retry: vi.fn() });
+  render(<Guayao />);
+
+  fireEvent.click(screen.getByRole("button", { name: "大師二號" }));
+  expect(screen.getByRole("heading", { name: "接下來 3～5 個交易日，值得進場嗎？" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "目前卦象" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "大師一號" }));
+  expect(screen.getByRole("region", { name: "目前卦象" })).toBeTruthy();
+});
 
 it("shows the official daily scope, explained hexagram and frozen alert, then marks its confirmation", () => {
   mock.history.mockReturnValue({ bars: bars.slice(0, 15), state: ready, retry: vi.fn() });

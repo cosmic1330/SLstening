@@ -1,6 +1,6 @@
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { Box, Button, Container, Stack, ThemeProvider, Typography } from "@mui/material";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import MarketDataStatus from "../../../components/MarketDataStatus";
 import { normalizeLanguage } from "../../../i18n";
@@ -8,6 +8,7 @@ import { analysisTheme, primitiveTokens, semanticTokens } from "../../../theme";
 import { formatMarketTime } from "../../../utils/marketAnalysis";
 import { alertProbabilityThreshold, analyzeTx, forecastWindow, holdoutResults, type Trigram } from "./analysis";
 import { MarketPhaseReading, ReversalLabel, reversalColors } from "./MarketVisuals";
+import MasterTwo from "./MasterTwo";
 import artwork from "./trigram-landscapes.webp";
 import useTxDaily from "./txDaily";
 import undecidedArtwork from "./undecided-trigram.webp";
@@ -41,6 +42,31 @@ function TrigramArtwork({ trigram, name }: { trigram?: Trigram; name?: string })
 }
 
 export default function Guayao() {
+  const { t } = useTranslation();
+  const [second, setSecond] = useState(false);
+  return (
+    <ThemeProvider theme={analysisTheme}>
+      <Box sx={{ height: "100%", overflowY: "auto", bgcolor: "#11191b", color: analysis.text, colorScheme: "dark" }}>
+        <Container maxWidth="lg" disableGutters sx={{ px: { xs: 3, sm: 6, lg: 8 }, pt: { xs: 4, md: 6 }, pb: 8 }}>
+          <Stack role="group" aria-label={t("regime.select")} direction="row" spacing={0.75}
+            sx={{ width: "fit-content", mb: 4, p: 0.5, border: `1px solid ${analysis.borderSubtle}`, borderRadius: "10px", bgcolor: analysis.inset }}>
+            {([false, true] as const).map(value => (
+              <Button key={String(value)} aria-pressed={second === value} onClick={() => setSecond(value)}
+                sx={{ px: 2, borderRadius: "7px", fontWeight: 750, textTransform: "none", color: second === value ? "#d6f8eb" : analysis.textMuted,
+                  bgcolor: second === value ? "#29463e" : "transparent",
+                  "&:hover": { bgcolor: second === value ? "#35564d" : "#21332f" } }}>
+                {t(value ? "regime.second" : "regime.first")}
+              </Button>
+            ))}
+          </Stack>
+          {second ? <MasterTwo artwork={(trigram, name) => <TrigramArtwork trigram={trigram} name={name} />} /> : <MasterOne />}
+        </Container>
+      </Box>
+    </ThemeProvider>
+  );
+}
+
+function MasterOne() {
   const { t, i18n } = useTranslation();
   const { bars, state, retry } = useTxDaily();
   const reading = useMemo(() => analyzeTx(bars ?? []), [bars]);
@@ -62,9 +88,7 @@ export default function Guayao() {
   const showReading = state.phase === "ready" || state.phase === "empty";
 
   return (
-    <ThemeProvider theme={analysisTheme}>
-      <Box sx={{ height: "100%", overflowY: "auto", bgcolor: "#11191b", color: analysis.text, colorScheme: "dark" }}>
-        <Container maxWidth="lg" disableGutters sx={{ px: { xs: 4, sm: 6, lg: 8 }, pt: { xs: 5, md: 8 }, pb: 8 }}>
+    <>
           <Stack component="header" direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={3} sx={{ mb: 5 }}>
             <Box>
               <Typography component="h1" sx={{ fontSize: { xs: "1.45rem", md: "2rem" }, fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.2 }}>
@@ -284,8 +308,6 @@ export default function Guayao() {
               </Box>
             </>
           )}
-        </Container>
-      </Box>
-    </ThemeProvider>
+    </>
   );
 }

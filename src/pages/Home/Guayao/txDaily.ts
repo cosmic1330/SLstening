@@ -187,7 +187,10 @@ export const fetchTxDailyWindow = async (window: TxDailyQueryWindow) => {
   return new TextDecoder("big5").decode(await response.arrayBuffer());
 };
 
-const fetchTxDaily = async () => parseTxDailyCsv(await Promise.all(getTxDailyQueryWindows().map(fetchTxDailyWindow)));
+let dailyRequest: Promise<TxDailyBar[]> | undefined;
+export const fetchTxDaily = () => dailyRequest ??= Promise.all(getTxDailyQueryWindows().map(fetchTxDailyWindow))
+  .then(parseTxDailyCsv)
+  .finally(() => { dailyRequest = undefined; });
 
 export default function useTxDaily(): { bars: TxDailyBar[] | undefined; state: MarketResourceState; retry: () => void } {
   const [updatedAt, setUpdatedAt] = useState<number>();

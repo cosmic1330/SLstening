@@ -77,7 +77,15 @@
     "confirmedClose": "{{date}} · closed at {{price}}",
     "latestClose": "Latest regular-session close",
     "backtest": "View historical results",
-    "backtestResult": "The model was tested on unseen {{year}} data. Among {{cases}} sessions with an established trend, it issued {{alerts}} alerts, and {{confirmed}} reversals followed within the window. Upswings met the alert threshold {{upwardTrendAlerts}} times in this test.",
+    "backtestResult": {
+      "sample": "We tested {{cases}} trading days in {{year}} with a clear rising or falling trend. The model was trained on data from earlier years.",
+      "outcomeRule": "The test checks for a reversal within the next {{days}} trading days. Each test day has its own reversal price. A daytime close must reach that price for a reversal to count.",
+      "direction": { "down": "Turn up (falling to rising)", "up": "Turn down (rising to falling)" },
+      "observed": "The market reversed in {{reversals}} of {{cases}} cases.",
+      "displayedAlert": "The page showed “{{name}}” {{alerts}} times.",
+      "afterAlert": "The market actually reversed after {{confirmed}} of those alerts.",
+      "alertRule": "The page shows an alert when the app estimates at least a {{threshold}}% chance of a reversal. The market can still reverse while the page says “Watch.”"
+    },
     "current": "Current hexagram",
     "previousHexagram": "Previous hexagram",
     "hexagramName": "{{name}} · Hexagram {{number}}",
@@ -268,6 +276,7 @@
         "chip": "I checked Taiwan stock ownership data.",
         "analysis": "The stock analysis is ready.",
         "market": "I reviewed the market overview.",
+        "guayao": "The TX I Ching reading is ready.",
         "editWatchlist": "I finished updating the watchlist stocks.",
         "editCategories": "I finished updating the watchlist categories.",
         "editIndicators": "I finished updating the indicator settings."
@@ -281,6 +290,7 @@
         "chip": "View Taiwan stock ownership data",
         "analysis": "Build a stock analysis",
         "market": "View the market overview",
+        "guayao": "Read the TX I Ching assessment",
         "editWatchlist": "Update watchlist stocks",
         "editCategories": "Manage watchlist categories",
         "editIndicators": "Update indicator settings"
@@ -329,6 +339,7 @@
         "get_chip_analysis": "Read Taiwan institutional and margin analysis.",
         "get_analysis_snapshot": "Read one bounded analysis snapshot for tracked stocks.",
         "get_market_overview": "Read market sentiment, Taiwan margin maintenance, and exchange rate trends.",
+        "get_tx_guayao": "Read the TX hexagram, market stage, reversal levels, and historical validation.",
         "add_stock": "Add a stock to a specified category, or the active category when omitted.",
         "add_stocks": "Atomically add multiple stocks to a specified category.",
         "remove_stock": "Remove a stock from your account and categories.",

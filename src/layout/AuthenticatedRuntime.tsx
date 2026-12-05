@@ -66,6 +66,17 @@ export default function AuthenticatedRuntime() {
   useMarketWatcher();
 
   useEffect(() => {
+    if (!isNativeRuntime()) return;
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void import("../pages/Home/Guayao/agent")
+      .then(({ listenForGuayaoRequests }) => { if (!disposed) return listenForGuayaoRequests(); })
+      .then(cleanup => { if (disposed) cleanup?.(); else unlisten = cleanup; })
+      .catch(() => undefined);
+    return () => { disposed = true; unlisten?.(); };
+  }, []);
+
+  useEffect(() => {
     const runReload = () => {
       try { void Promise.resolve(reload()).catch(() => undefined); } catch { /* fire-and-forget */ }
     };

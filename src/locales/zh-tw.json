@@ -77,7 +77,15 @@
     "confirmedClose": "{{date}} · 收盤 {{price}} 點",
     "latestClose": "最新日盤收盤",
     "backtest": "查看歷史驗證",
-    "backtestResult": "用未參與訓練的 {{year}} 年資料驗證。{{cases}} 個有明顯原趨勢的交易日中，模型發出 {{alerts}} 次提醒，{{confirmed}} 次在期限內轉折。盛轉衰的案例在本次驗證中有 {{upwardTrendAlerts}} 次達到提醒門檻。",
+    "backtestResult": {
+      "sample": "用 {{year}} 年的 {{cases}} 個交易日做測試。這些日子原本有明顯的漲勢或跌勢，也沒有拿來訓練模型。",
+      "outcomeRule": "這裡測的是接下來 {{days}} 個交易日有沒有轉向。每個測試日都有自己的轉折價位，日盤收盤達到才算轉向。",
+      "direction": { "down": "轉多（從跌變漲）", "up": "轉空（從漲變跌）" },
+      "observed": "{{cases}} 個測試日中，有 {{reversals}} 次真的轉向。",
+      "displayedAlert": "頁面顯示 {{alerts}} 次「{{name}}」。",
+      "afterAlert": "其中 {{confirmed}} 次後來真的轉向。",
+      "alertRule": "App 估計轉向的機率達到 {{threshold}}%，頁面才會顯示提醒。畫面顯示「觀望」時，行情仍可能轉向。"
+    },
     "current": "目前卦象",
     "previousHexagram": "上一個卦象",
     "hexagramName": "{{name}}卦",
@@ -268,6 +276,7 @@
         "chip": "台股籌碼查詢完成。",
         "analysis": "個股分析整理好了。",
         "market": "市場概況看完了。",
+        "guayao": "台指期卦爻查詢完成。",
         "editWatchlist": "自選股票調整完成。",
         "editCategories": "自選分類調整完成。",
         "editIndicators": "指標設定調整完成。"
@@ -281,6 +290,7 @@
         "chip": "查看台股籌碼",
         "analysis": "整理個股分析",
         "market": "查看市場概況",
+        "guayao": "查詢台指期卦爻",
         "editWatchlist": "調整自選股票",
         "editCategories": "管理自選分類",
         "editIndicators": "調整指標設定"
@@ -329,6 +339,7 @@
         "get_chip_analysis": "讀取台股法人與融資融券分析。",
         "get_analysis_snapshot": "讀取追蹤股票的一份受限分析快照。",
         "get_market_overview": "查詢市場情緒、台股融資維持率和台幣匯率趨勢。",
+        "get_tx_guayao": "查詢台指期卦象、行情階段、轉折價位和歷史驗證。",
         "add_stock": "將股票加入指定分類；省略時加入目前作用中的分類。",
         "add_stocks": "以單次原子操作將多檔股票加入指定分類。",
         "remove_stock": "從帳戶與所有分類移除股票。",

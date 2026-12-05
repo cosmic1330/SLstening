@@ -102,7 +102,7 @@ export async function resetNativeIndicatorSettings(expectedEpoch: number): Promi
 }
 
 export type AgentTask = "connection" | "watchlist" | "quotes" | "history" | "indicators" | "chip" | "analysis"
-  | "market" | "editWatchlist" | "editCategories" | "editIndicators";
+  | "market" | "guayao" | "editWatchlist" | "editCategories" | "editIndicators";
 
 export interface AgentClientActivity {
   id: string;

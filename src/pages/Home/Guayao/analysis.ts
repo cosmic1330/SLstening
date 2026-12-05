@@ -1,13 +1,13 @@
 import type { TxDailyBar } from "./txDaily";
 
 export const forecastWindow = 3;
+export const alertProbabilityThreshold = 0.5;
 export const holdoutResults = {
   year: 2025,
-  cases: 138,
-  reversals: 50,
-  alerts: 26,
-  confirmed: 16,
-  upwardTrendAlerts: 0,
+  byOriginalTrend: {
+    down: { cases: 47, reversals: 22, alerts: 26, confirmed: 16 },
+    up: { cases: 91, reversals: 28, alerts: 0, confirmed: 0 },
+  },
   brier: 0.20793587500695065,
   baselineBrier: 0.23114157816700068,
 };
@@ -39,7 +39,7 @@ const kingWen = [
 type Direction = keyof typeof calibration;
 export type Trigram = typeof trigrams[number];
 
-interface Forecast {
+export interface Forecast {
   direction: Direction;
   alert: boolean;
   price: number;
@@ -107,7 +107,7 @@ export function analyzeTx(bars: readonly TxDailyBar[]) {
     const probability = (hits + smoothingWeight * historicalFrequency) / (count + smoothingWeight);
     const contractLevel = level - bar.adjustment;
     const price = upward ? Math.ceil(contractLevel) - 1 : Math.floor(contractLevel) + 1;
-    const forecast: Forecast = { direction, price, probability, alert: probability >= 0.5, date: bar.t, contract: bar.contract };
+    const forecast: Forecast = { direction, price, probability, alert: probability >= alertProbabilityThreshold, date: bar.t, contract: bar.contract };
     return { bar, mask, atr, forecast };
   });
 
@@ -197,12 +197,18 @@ export function analyzeTx(bars: readonly TxDailyBar[]) {
       }
     }
   }
+  const confirmedReversal = phase?.position === 5 ? phase.reference : undefined;
+  const observation = today ?? (confirmedReversal ? undefined : phase?.reference);
+  const observationDays = !today && observation ? phase?.daysLeft ?? forecastWindow : forecastWindow;
   return {
     latest: latest?.bar,
     today,
     assessable: latest?.atr !== undefined && latest.atr > 0,
     priorAlerts: priorForecasts.filter(forecast => forecast.alert),
     phase,
+    confirmedReversal,
+    observation,
+    observationDays,
     hexagram,
     closeChange,
     closePosition,

@@ -10,6 +10,7 @@ export const MCP_TOOL_GROUPS = [
       "get_chip_analysis",
       "get_analysis_snapshot",
       "get_market_overview",
+      "get_tx_guayao",
     ],
   },
   {

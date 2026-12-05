@@ -1,5 +1,6 @@
 mod account;
 mod agent_gateway;
+mod agent_guayao;
 mod agent_presence;
 mod commands;
 mod csv_processor;
@@ -15,6 +16,7 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     if let Err(e) = tauri::Builder::default()
+        .manage(agent_guayao::AgentGuayaoRequests::default())
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
@@ -95,6 +97,7 @@ pub fn run() {
             commands::account::account_get_session,
             commands::account::agent_get_config,
             commands::account::agent_disconnect_client,
+            agent_guayao::agent_complete_guayao,
             commands::account::diagnostics_open_log_dir,
             commands::account::legacy_settings_status,
             commands::account::legacy_settings_keep,

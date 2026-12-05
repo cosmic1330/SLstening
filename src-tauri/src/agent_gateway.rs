@@ -2,6 +2,7 @@ use crate::account::{
     validate_indicator_settings, validate_snapshot, AccountManager, AccountSnapshot,
     AccountStateResult, CategoryRecord, IndicatorSettings, StockRecord,
 };
+use crate::agent_guayao::get_guayao;
 use crate::agent_presence::{AgentClientActivity, AgentPresence, AgentTask};
 use crate::commands::chip;
 use crate::local_preferences::LocalPreferencesManager;
@@ -726,6 +727,11 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{},"additionalProperties":false}),
         ),
         tool(
+            "get_tx_guayao",
+            "Read SLstening's TX front-month I Ching (卦爻) assessment from Taiwan Futures Exchange regular-session daily closes. Includes the hexagram, market stage, latest watch level, separately confirmed reversal, prior alerts, and historical validation. The estimated probability is for reaching the watch level within the observation window, expressed from 0 to 1.",
+            json!({"type":"object","properties":{},"additionalProperties":false}),
+        ),
+        tool(
             "add_stock",
             "Add a stock to a specified category, or the active category and then the first category when categoryId is omitted. Returns CATEGORY_REQUIRED when the account has no categories.",
             json!({"type":"object","properties":{"stock":stock_record_schema(),"categoryId":{"type":"string","minLength":1}},"required":["stock"],"additionalProperties":false}),
@@ -1079,6 +1085,17 @@ fn execute_tool(
                     ),
                 )),
             }
+        }
+        "get_tx_guayao" => {
+            if !args.as_object().is_some_and(|args| args.is_empty()) {
+                return Err((
+                    -32602,
+                    "get_tx_guayao does not accept arguments".to_string(),
+                ));
+            }
+            get_guayao(&context.app, deadline)
+                .map(|reading| (vec![], envelope(session.epoch, reading)))
+                .map_err(internal_error)
         }
         "add_stock" => {
             let stock_value = args
@@ -3287,7 +3304,7 @@ mod tests {
     #[test]
     fn add_stock_schemas_expose_an_optional_category_and_bounded_batch() {
         let tools = tool_definitions();
-        assert_eq!(tools.len(), 18);
+        assert_eq!(tools.len(), 19);
         let add_stock = tools
             .iter()
             .find(|tool| tool["name"] == "add_stock")

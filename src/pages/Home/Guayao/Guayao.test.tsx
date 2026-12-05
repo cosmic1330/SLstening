@@ -47,7 +47,6 @@ it("shows the official daily scope, explained hexagram and frozen alert, then ma
   expect(getComputedStyle(forecast.getByText("留意轉多")).color).toBe("rgb(255, 82, 82)");
   expect(forecast.getByText("本次觀察門檻")).toBeTruthy();
   expect(forecast.getByText("961 點")).toBeTruthy();
-  expect(forecast.getByText(/16 次在期限內轉折/)).toBeTruthy();
 
   mock.history.mockReturnValue({ bars: bars.slice(0, 16), state: ready, retry: vi.fn() });
   view.rerender(<Guayao />);
@@ -67,6 +66,25 @@ it("shows the official daily scope, explained hexagram and frozen alert, then ma
   expect(confirmed.getByText("確認收盤")).toBeTruthy();
   expect(confirmed.getByText("2026-11-18").getAttribute("datetime")).toBe("2026-11-18");
   expect(confirmed.getByText("2026-11-16 設定")).toBeTruthy();
+});
+
+it("explains the difference between alerts and actual market reversals in the historical results", () => {
+  mock.history.mockReturnValue({ bars, state: ready, retry: vi.fn() });
+  render(<Guayao />);
+
+  const summary = screen.getByText("查看歷史驗證");
+  fireEvent.click(summary);
+  const results = within(summary.closest("details")!);
+
+  expect(results.getByText(/2025 年的 138 個交易日/)).toBeTruthy();
+  const turnUp = within(results.getByText("轉多（從跌變漲）").closest("li")!);
+  expect(turnUp.getByText("47 個測試日中，有 22 次真的轉向。")).toBeTruthy();
+  expect(turnUp.getByText(/頁面顯示 26 次「衰轉盛提醒」。\s*其中 16 次後來真的轉向。/)).toBeTruthy();
+  const turnDown = within(results.getByText("轉空（從漲變跌）").closest("li")!);
+  expect(turnDown.getByText("91 個測試日中，有 28 次真的轉向。")).toBeTruthy();
+  expect(turnDown.getByText("頁面顯示 0 次「盛轉衰提醒」。")).toBeTruthy();
+  expect(results.getByText(/機率達到 50%，頁面才會顯示提醒/)).toBeTruthy();
+  expect(results.getByText(/接下來 3 個交易日.*每個測試日都有自己的轉折價位/)).toBeTruthy();
 });
 
 it("distinguishes a newly calculated watch level from the earlier confirmed downside threshold", () => {

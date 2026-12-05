@@ -17,6 +17,7 @@ pub enum AgentTask {
     Chip,
     Analysis,
     Market,
+    Guayao,
     EditWatchlist,
     EditCategories,
     EditIndicators,
@@ -33,6 +34,7 @@ impl AgentTask {
             "get_chip_analysis" => Self::Chip,
             "get_analysis_snapshot" => Self::Analysis,
             "get_market_overview" => Self::Market,
+            "get_tx_guayao" => Self::Guayao,
             "add_stock" | "add_stocks" | "remove_stock" | "set_category_members" => {
                 Self::EditWatchlist
             }

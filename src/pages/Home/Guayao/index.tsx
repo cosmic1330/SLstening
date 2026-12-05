@@ -6,7 +6,7 @@ import MarketDataStatus from "../../../components/MarketDataStatus";
 import { normalizeLanguage } from "../../../i18n";
 import { analysisTheme, primitiveTokens, semanticTokens } from "../../../theme";
 import { formatMarketTime } from "../../../utils/marketAnalysis";
-import { analyzeTx, forecastWindow, holdoutResults, type Trigram } from "./analysis";
+import { alertProbabilityThreshold, analyzeTx, forecastWindow, holdoutResults, type Trigram } from "./analysis";
 import { MarketPhaseReading, ReversalLabel, reversalColors } from "./MarketVisuals";
 import artwork from "./trigram-landscapes.webp";
 import useTxDaily from "./txDaily";
@@ -44,11 +44,8 @@ export default function Guayao() {
   const { t, i18n } = useTranslation();
   const { bars, state, retry } = useTxDaily();
   const reading = useMemo(() => analyzeTx(bars ?? []), [bars]);
-  const { latest, today, hexagram, priorAlerts, phase } = reading;
+  const { latest, today, hexagram, priorAlerts, phase, confirmedReversal: confirmed, observation, observationDays } = reading;
   const active = today?.alert ? today : undefined;
-  const confirmed = phase?.position === 5 ? phase.reference : undefined;
-  const observation = today ?? (confirmed ? undefined : phase?.reference);
-  const observationDays = !today && observation ? phase?.daysLeft ?? forecastWindow : forecastWindow;
   const earlierAlerts = priorAlerts.filter(alert => alert.date !== confirmed?.date && alert.date !== observation?.date);
   const number = new Intl.NumberFormat(normalizeLanguage(i18n.resolvedLanguage));
   const hexagramName = hexagram ? t("guayao.hexagramName", hexagram) : undefined;
@@ -154,9 +151,40 @@ export default function Guayao() {
                 <Box component="details" sx={{ mt: 3.5, pt: 2.5, borderTop: `1px solid ${analysis.dividerSubtle}`,
                   "& > summary": { cursor: "pointer", color: analysis.textMuted, fontSize: "0.875rem", fontWeight: 700, width: "fit-content" } }}>
                   <summary>{t("guayao.backtest")}</summary>
-                  <Typography variant="body2" color={analysis.textMuted} sx={{ mt: 2, lineHeight: 1.65 }}>
-                    {t("guayao.backtestResult", { ...holdoutResults, days: forecastWindow })}
-                  </Typography>
+                  <Stack spacing={1.5} sx={{ mt: 2, color: analysis.textMuted }}>
+                    <Typography variant="body2">
+                      {t("guayao.backtestResult.sample", {
+                        year: holdoutResults.year,
+                        cases: holdoutResults.byOriginalTrend.down.cases + holdoutResults.byOriginalTrend.up.cases,
+                      })}
+                    </Typography>
+                    <Typography variant="body2">
+                      {t("guayao.backtestResult.outcomeRule", { days: forecastWindow })}
+                    </Typography>
+                    <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none", display: "grid", gap: 1.5,
+                      gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" } }}>
+                      {(["down", "up"] as const).map(direction => {
+                        const result = holdoutResults.byOriginalTrend[direction];
+                        return (
+                          <Stack component="li" key={direction} spacing={0.5} sx={{ bgcolor: analysis.inset, borderRadius: "6px", p: 2 }}>
+                            <Typography component="h3" variant="body2" fontWeight={750} color={reversalColors[direction]}>
+                              {t(`guayao.backtestResult.direction.${direction}`)}
+                            </Typography>
+                            <Typography variant="body2">
+                              {t("guayao.backtestResult.observed", { cases: result.cases, reversals: result.reversals })}
+                            </Typography>
+                            <Typography variant="body2">
+                              {t("guayao.backtestResult.displayedAlert", { alerts: result.alerts, name: t(`guayao.alert.${direction}`) })}
+                              {result.alerts > 0 && <>{" "}{t("guayao.backtestResult.afterAlert", { confirmed: result.confirmed })}</>}
+                            </Typography>
+                          </Stack>
+                        );
+                      })}
+                    </Box>
+                    <Typography variant="body2">
+                      {t("guayao.backtestResult.alertRule", { threshold: alertProbabilityThreshold * 100 })}
+                    </Typography>
+                  </Stack>
                 </Box>
               </Box>
 

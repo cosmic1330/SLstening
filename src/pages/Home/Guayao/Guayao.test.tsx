@@ -5,10 +5,14 @@ import i18n from "../../../i18n";
 import Guayao from ".";
 import type { TxDailyBar } from "./txDaily";
 
-const mock = vi.hoisted(() => ({ history: vi.fn() }));
+const mock = vi.hoisted(() => ({ history: vi.fn(), quarters: vi.fn() }));
 vi.mock("./txDaily", async importOriginal => ({ ...await importOriginal<typeof import("./txDaily")>(), default: mock.history }));
+vi.mock("./useTxQuarters", () => ({ useTxQuarters: mock.quarters }));
 
-beforeEach(async () => { await i18n.changeLanguage("zh-tw"); });
+beforeEach(async () => {
+  mock.quarters.mockReturnValue({ data: [], mutate: vi.fn() });
+  await i18n.changeLanguage("zh-tw");
+});
 
 const ready = { phase: "ready", freshness: "fresh", isRefreshing: false, marketSession: "closed" };
 const closes = [...Array.from({ length: 14 }, (_, i) => 1000 - i * 4), 950, 960, 961];
@@ -21,6 +25,8 @@ it("opens the second master's report and returns to the first master's reading",
   render(<Guayao />);
 
   fireEvent.click(screen.getByRole("button", { name: "大師二號" }));
+  expect(screen.getByRole("heading", { level: 1, name: "台指期波段進場評估" })).toBeTruthy();
+  expect(screen.getByText("用週線、日線和小時線評估未來 3～5 個交易日的做多時機，並試算進場區間、失效價與目標價。")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "接下來 3～5 個交易日，值得進場嗎？" })).toBeTruthy();
   expect(screen.queryByRole("region", { name: "目前卦象" })).toBeNull();
 
@@ -32,8 +38,8 @@ it("shows the official daily scope, explained hexagram and frozen alert, then ma
   mock.history.mockReturnValue({ bars: bars.slice(0, 15), state: ready, retry: vi.fn() });
   const view = render(<Guayao />);
 
-  expect(screen.getByRole("heading", { name: "八卦易經 × 台指期" })).toBeTruthy();
-  expect(screen.getByText("期交所日盤收盤 · 觀察未來 3 個交易日")).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 1, name: "台指期短線轉折判讀" })).toBeTruthy();
+  expect(screen.getByText("依期交所日盤收盤行情推算卦象與行情階段，找出未來 3 個交易日的轉多或轉空門檻。")).toBeTruthy();
   const current = within(screen.getByRole("region", { name: "目前卦象" }));
   expect(current.getByRole("heading", { name: "師卦" })).toBeTruthy();
   expect(current.getByRole("img", { name: "師卦的地景插圖" })).toBeTruthy();
@@ -80,23 +86,49 @@ it("shows the official daily scope, explained hexagram and frozen alert, then ma
   expect(confirmed.getByText("2026-11-16 設定")).toBeTruthy();
 });
 
-it("explains the difference between alerts and actual market reversals in the historical results", () => {
-  mock.history.mockReturnValue({ bars, state: ready, retry: vi.fn() });
+it("shows the hourly crossing alongside the daily watch without marking a daily reversal", () => {
+  const quote = (dateTime: string, p: number) => ({ t: Date.parse(dateTime) / 1000, o: p, h: p, l: p, c: p, v: 1 });
+  mock.history.mockReturnValue({ bars: bars.slice(0, 15), state: ready, retry: vi.fn() });
+  mock.quarters.mockReturnValue({ data: [
+    quote("2026-11-16T13:45:00+08:00", 950),
+    ...["15:15", "15:30", "15:45", "16:00"].map(hm => quote(`2026-11-16T${hm}:00+08:00`, 962)),
+  ] });
   render(<Guayao />);
 
-  const summary = screen.getByText("查看歷史驗證");
-  fireEvent.click(summary);
-  const results = within(summary.closest("details")!);
+  const intraday = within(screen.getByRole("region", { name: "小時線觀察" }));
+  const scenarioList = intraday.getByRole("list");
+  const scenarios = within(scenarioList);
+  expect(scenarios.getAllByRole("listitem")).toHaveLength(3);
+  expect(scenarios.getByText(/收在 961 點或更高/).closest("li")?.getAttribute("aria-current")).toBe("true");
+  expect(scenarios.getByText(/收在 956～960 點/).closest("li")?.hasAttribute("aria-current")).toBe(false);
+  expect(scenarios.getByText(/收在 955 點或更低/)).toBeTruthy();
+  const hourlyClose = intraday.getByText("962 點");
+  expect(hourlyClose.compareDocumentPosition(scenarioList) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "已確認的轉折" })).toBeNull();
+});
 
-  expect(results.getByText(/2025 年的 138 個交易日/)).toBeTruthy();
-  const turnUp = within(results.getByText("轉多（從跌變漲）").closest("li")!);
-  expect(turnUp.getByText("47 個測試日中，有 22 次真的轉向。")).toBeTruthy();
-  expect(turnUp.getByText(/頁面顯示 26 次「衰轉盛提醒」。\s*其中 16 次後來真的轉向。/)).toBeTruthy();
-  const turnDown = within(results.getByText("轉空（從漲變跌）").closest("li")!);
-  expect(turnDown.getByText("91 個測試日中，有 28 次真的轉向。")).toBeTruthy();
-  expect(turnDown.getByText("頁面顯示 0 次「盛轉衰提醒」。")).toBeTruthy();
-  expect(results.getByText(/機率達到 50%，頁面才會顯示提醒/)).toBeTruthy();
-  expect(results.getByText(/接下來 3 個交易日.*每個測試日都有自己的轉折價位/)).toBeTruthy();
+it.each([
+  ["zh-tw", /歷史驗證/],
+  ["en", /historical results|backtested/i],
+])("omits historical verification in %s", async (language, historicalCopy) => {
+  await i18n.changeLanguage(language);
+  mock.history.mockReturnValue({ bars: bars.slice(0, 15), state: ready, retry: vi.fn() });
+  render(<Guayao />);
+
+  expect(screen.queryByText(historicalCopy)).toBeNull();
+});
+
+it("lets the reader expand earlier alerts separately from the current watch", () => {
+  const afterRoll = { ...bars[15], contract: "202612", adjustment: 10 };
+  mock.history.mockReturnValue({ bars: [...bars.slice(0, 15), afterRoll], state: ready, retry: vi.fn() });
+  render(<Guayao />);
+
+  const summary = screen.getByText("先前提醒");
+  const disclosure = summary.closest("details")!;
+  expect(disclosure.open).toBe(false);
+  fireEvent.click(summary);
+  expect(disclosure.open).toBe(true);
+  expect(within(disclosure).getByText("期貨換月，原提醒已結束")).toBeTruthy();
 });
 
 it("distinguishes a newly calculated watch level from the earlier confirmed downside threshold", () => {

@@ -39,7 +39,7 @@
   "regime": {
     "swing": {
       "heading": "Is there a trade for the next 3–5 trading days?",
-      "summary": "Use weeks for direction, daily sessions for the trade, and hours for entry timing.",
+      "summary": "Uses weekly, daily and hourly data to assess long entries over the next 3–5 trading days and estimate the entry range, invalidation level and target.",
       "levels": "Three prices to watch for this swing",
       "entry": "Possible entry prices",
       "noEntry": "Wait",
@@ -138,7 +138,7 @@
     "select": "Choose an analysis method",
     "first": "Master One",
     "second": "Master Two",
-    "title": "TX futures market check",
+    "title": "Taiwan index futures swing entries",
     "scope": "Use prices, trading activity and other markets to decide what to do now.",
     "decision": "What should I do now?",
     "position": "No open position",
@@ -315,10 +315,33 @@
     }
   },
   "guayao": {
-    "title": "I Ching × Taiwan Index Futures",
-    "scope": "TAIFEX regular-session close · next {{days}} trading days",
+    "title": "Short-term reversals in Taiwan index futures",
+    "scope": "Uses TAIFEX regular-session closes to read the hexagram and market stage and calculate bullish or bearish reversal levels for the next {{days}} trading days.",
     "refresh": "Refresh data",
     "forecast": "Current watch · next {{days}} trading days",
+    "hourly": {
+      "title": "Hourly watch",
+      "crossed": "Reaches the reversal level",
+      "near": "Approaches the reversal level",
+      "far": "Still away from the level",
+      "current": "Current",
+      "crossUp": "A close at or above {{price}} points. Wait for the regular-session close to confirm.",
+      "crossDown": "A close at or below {{price}} points. Wait for the regular-session close to confirm.",
+      "nearRange": "A close between {{low}} and {{high}} points. Watch whether price reaches the level.",
+      "noNearBand": "The level is one point away. There is no price in between.",
+      "farUp": "A close at or below {{price}} points. Keep watching.",
+      "farDown": "A close at or above {{price}} points. Keep watching.",
+      "pending": "Wait for a completed hourly bar.",
+      "pendingDaily": "The next regular session has ended. Waiting for the exchange data.",
+      "unaligned": "Waiting for the two sources to agree on the regular-session close.",
+      "roll": "Contract rollover is near. Waiting for the new contract's regular-session data.",
+      "noThreshold": "There is no reversal level to check yet.",
+      "loading": "Looking for the latest hourly bar…",
+      "error": "Hourly data is temporarily unavailable.",
+      "remaining": "{{points}} points to the level",
+      "footnote": "The TAIFEX regular-session close determines whether a reversal is confirmed.",
+      "source": "Latest hourly close · {{time}} · Yahoo Finance"
+    },
     "alert": {
       "up": "Upswing reversal alert",
       "down": "Downswing reversal alert"
@@ -354,16 +377,6 @@
     },
     "confirmedClose": "{{date}} · closed at {{price}}",
     "latestClose": "Latest regular-session close",
-    "backtest": "View historical results",
-    "backtestResult": {
-      "sample": "We tested {{cases}} trading days in {{year}} with a clear rising or falling trend. The model was trained on data from earlier years.",
-      "outcomeRule": "The test checks for a reversal within the next {{days}} trading days. Each test day has its own reversal price. A daytime close must reach that price for a reversal to count.",
-      "direction": { "down": "Turn up (falling to rising)", "up": "Turn down (rising to falling)" },
-      "observed": "The market reversed in {{reversals}} of {{cases}} cases.",
-      "displayedAlert": "The page showed “{{name}}” {{alerts}} times.",
-      "afterAlert": "The market actually reversed after {{confirmed}} of those alerts.",
-      "alertRule": "The page shows an alert when the app estimates at least a {{threshold}}% chance of a reversal. The market can still reverse while the page says “Watch.”"
-    },
     "current": "Current hexagram",
     "previousHexagram": "Previous hexagram",
     "hexagramName": "{{name}} · Hexagram {{number}}",

@@ -83,7 +83,7 @@ it("requires two completed hourly bars in the same session for a swing entry", (
   const finalized = night.map((bar, i) => ({ ...bar, closedAt: cutoff + (i - 84) * 86_400_000 }));
   const comparisons: ComparisonHistory[] = [{ market: "tsmc", bars: finalized.map(bar => ({ ...bar, v: bar.volume })) }];
   const quotes = Array.from({ length: 8 }, (_, index) => ({
-    t: (start + index * 900_000) / 1000, o: 100 + index, h: 101 + index, l: 99 + index, c: 100 + index, v: 100,
+    t: (start + (index + 1) * 900_000) / 1000, o: 100 + index, h: 101 + index, l: 99 + index, c: 100 + index, v: 100,
   }));
   const incomplete = analyzeRegime({ day: [], night: finalized }, comparisons, cutoff, quotes.slice(0, 7));
   expect(incomplete.analysis?.swing?.reason).toBe("hourMissing");

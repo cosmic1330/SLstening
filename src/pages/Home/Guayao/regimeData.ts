@@ -5,6 +5,7 @@ import { FutureIds } from "../../../types";
 import { getTaipeiDateTimeParts } from "../../../utils/taipeiTime";
 import { type ComparisonHistory, markets } from "./regime";
 import { fetchTxSessions, TX_DAILY_REFRESH_INTERVAL_MS } from "./txDaily";
+import { useTxQuarters } from "./useTxQuarters";
 
 const symbols = { tsmc: "2330", taiex: FutureIds.TWSE, nasdaq: FutureIds.NASDAQ };
 const easternDate = new Intl.DateTimeFormat("en-US", {
@@ -34,10 +35,7 @@ export function useRegimeData() {
   const options = { refreshInterval: TX_DAILY_REFRESH_INTERVAL_MS, dedupingInterval: 30_000 };
   const tx = useSWR("guayao/tx-sessions", fetchTxSessions, options);
   const comparisons = useSWR("guayao/regime-comparisons", fetchComparisons, options);
-  const intraday = useSWR("guayao/tx-quarters", async () => {
-    const history: MarketHistory = await marketApi.getHistoryData(FutureIds.WTX, "15m");
-    return history.data;
-  }, options);
+  const intraday = useTxQuarters();
   return {
     sessions: tx.data,
     comparisons: comparisons.data ?? [],

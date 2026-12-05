@@ -8,6 +8,7 @@ import { formatMarketTime } from "../../../utils/marketAnalysis";
 import type { Trigram } from "./analysis";
 import { analyzeRegime, markets } from "./regime";
 import { useRegimeData } from "./regimeData";
+import { ScenarioCards } from "./ScenarioCards";
 
 const { analysis: colors } = semanticTokens;
 const mint = "#aae6d1";
@@ -331,19 +332,13 @@ export default function MasterTwo({ artwork }: { artwork: (state?: Trigram, name
             {levels && swing ? (
               <>
                 {main && <Typography variant="body2" sx={{ mb: 1.25 }}>{t("regime.continuation", { name: stateLabel })}</Typography>}
-                <Box sx={{ ...tiles, gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "repeat(3, minmax(0, 1fr))" } }}>
-                  {["up", "down", "steady"].map((key, index) => (
-                    <Box key={key} sx={{ p: 1.75, borderRadius: "9px", bgcolor: "#13201e" }}>
-                      <Typography component="h3" variant="body2" fontWeight={800} sx={{ color: [mint, "#f1cb8c", "#c0d1dc"][index], mb: 0.5 }}>
-                        {t(`regime.nextKeys.${index}`)}
-                      </Typography>
-                      <Typography variant="body2" color={colors.textMuted} sx={{ lineHeight: 1.7 }}>
-                        {t(index === 0 && !entryWindow ? "regime.swing.noWindow" : `regime.swing.${key}`,
-                          { price: fmt(swing.invalidation), low: fmt(swing.minEntry), high: fmt(swing.maxEntry) })}
-                      </Typography>
-                    </Box>
-                  ))}
-                </Box>
+                <ScenarioCards items={["up", "down", "steady"].map((key, index) => ({
+                  id: key,
+                  title: t(`regime.nextKeys.${index}`),
+                  color: [mint, "#f1cb8c", "#c0d1dc"][index],
+                  detail: t(index === 0 && !entryWindow ? "regime.swing.noWindow" : `regime.swing.${key}`,
+                    { price: fmt(swing.invalidation), low: fmt(swing.minEntry), high: fmt(swing.maxEntry) }),
+                }))} />
                 <Typography component="h3" variant="body2" fontWeight={750} sx={{ mt: 2 }}>{t("regime.counter")}</Typography>
                 <Box component="ul" sx={{ pl: 2.75, my: 0.75, color: colors.textMuted }}>
                   <Typography component="li" variant="body2">{t("regime.swing.supportTest", { price: fmt(swing.invalidation) })}</Typography>

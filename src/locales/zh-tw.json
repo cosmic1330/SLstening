@@ -39,7 +39,7 @@
   "regime": {
     "swing": {
       "heading": "接下來 3～5 個交易日，值得進場嗎？",
-      "summary": "週線看大方向，日線算這一段的空間，小時線看現在是不是好時機。",
+      "summary": "用週線、日線和小時線評估未來 3～5 個交易日的做多時機，並試算進場區間、失效價與目標價。",
       "levels": "這一段，先看這三個價位",
       "entry": "可考慮的進場價",
       "noEntry": "先等",
@@ -138,7 +138,7 @@
     "select": "選擇分析方法",
     "first": "大師一號",
     "second": "大師二號",
-    "title": "台指期市場體檢",
+    "title": "台指期波段進場評估",
     "scope": "看價格、成交量和其他市場，找出現在值得做的事。",
     "decision": "現在怎麼做？",
     "position": "空手",
@@ -315,10 +315,33 @@
     }
   },
   "guayao": {
-    "title": "八卦易經 × 台指期",
-    "scope": "期交所日盤收盤 · 觀察未來 {{days}} 個交易日",
+    "title": "台指期短線轉折判讀",
+    "scope": "依期交所日盤收盤行情推算卦象與行情階段，找出未來 {{days}} 個交易日的轉多或轉空門檻。",
     "refresh": "更新資料",
     "forecast": "本次觀察 · 未來 {{days}} 個交易日",
+    "hourly": {
+      "title": "小時線觀察",
+      "crossed": "達到轉折門檻",
+      "near": "接近轉折門檻",
+      "far": "離門檻還遠",
+      "current": "目前",
+      "crossUp": "收在 {{price}} 點或更高，等日盤收盤確認。",
+      "crossDown": "收在 {{price}} 點或更低，等日盤收盤確認。",
+      "nearRange": "收在 {{low}}～{{high}} 點，已經靠近，繼續看會不會達到門檻。",
+      "noNearBand": "只差一點就到門檻，中間沒有其他價位。",
+      "farUp": "收在 {{price}} 點或更低，先觀察。",
+      "farDown": "收在 {{price}} 點或更高，先觀察。",
+      "pending": "先等一根完整的小時線。",
+      "pendingDaily": "下一個日盤已收盤，先等期交所資料更新。",
+      "unaligned": "兩個來源的日盤收盤價還沒對上，先不比門檻。",
+      "roll": "接近換月，等新契約的日盤資料。",
+      "noThreshold": "現在沒有轉折價可比。",
+      "loading": "正在找最新的小時線…",
+      "error": "暫時讀不到小時線。",
+      "remaining": "離門檻還有 {{points}} 點",
+      "footnote": "轉折是否成立，以期交所日盤收盤價為準。",
+      "source": "最近一根小時線 · {{time}} · Yahoo Finance"
+    },
     "alert": {
       "up": "盛轉衰提醒",
       "down": "衰轉盛提醒"
@@ -354,16 +377,6 @@
     },
     "confirmedClose": "{{date}} · 收盤 {{price}} 點",
     "latestClose": "最新日盤收盤",
-    "backtest": "查看歷史驗證",
-    "backtestResult": {
-      "sample": "用 {{year}} 年的 {{cases}} 個交易日做測試。這些日子原本有明顯的漲勢或跌勢，也沒有拿來訓練模型。",
-      "outcomeRule": "這裡測的是接下來 {{days}} 個交易日有沒有轉向。每個測試日都有自己的轉折價位，日盤收盤達到才算轉向。",
-      "direction": { "down": "轉多（從跌變漲）", "up": "轉空（從漲變跌）" },
-      "observed": "{{cases}} 個測試日中，有 {{reversals}} 次真的轉向。",
-      "displayedAlert": "頁面顯示 {{alerts}} 次「{{name}}」。",
-      "afterAlert": "其中 {{confirmed}} 次後來真的轉向。",
-      "alertRule": "App 估計轉向的機率達到 {{threshold}}%，頁面才會顯示提醒。畫面顯示「觀望」時，行情仍可能轉向。"
-    },
     "current": "目前卦象",
     "previousHexagram": "上一個卦象",
     "hexagramName": "{{name}}卦",

@@ -19,11 +19,14 @@ vi.mock("../pages/Register", () => ({
 }));
 vi.mock("../pages/Home", () => ({ default: () => <div>home-route<Outlet /></div> }));
 vi.mock("../pages/Home/Mcp", () => ({ default: () => <div>mcp-route</div> }));
-vi.mock("../pages/Home/Guayao/txDaily", () => ({ default: () => ({
-  bars: undefined,
-  state: { phase: "loading", freshness: "unknown", marketSession: "closed", isRefreshing: false },
-  retry: vi.fn(),
-}) }));
+vi.mock("../pages/Home/Guayao/txDaily", async importOriginal => ({
+  ...await importOriginal<typeof import("../pages/Home/Guayao/txDaily")>(),
+  default: () => ({
+    bars: undefined,
+    state: { phase: "loading", freshness: "unknown", marketSession: "closed", isRefreshing: false },
+    retry: vi.fn(),
+  }),
+}));
 vi.mock("../components/DebugInfo", () => ({ default: () => null }));
 vi.mock("../layout/AuthenticatedRuntime", () => ({
   default: () => <div data-testid="authenticated-runtime"><Outlet /></div>,

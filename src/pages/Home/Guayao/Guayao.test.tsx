@@ -1,18 +1,24 @@
 /** @vitest-environment jsdom */
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import i18n from "../../../i18n";
 import Guayao from ".";
-import type { TxDailyBar } from "./txDaily";
+import type { useRegimeData } from "./regimeData";
+import type { TxDailyBar, TxSessionBar } from "./txDaily";
 
-const mock = vi.hoisted(() => ({ history: vi.fn(), quarters: vi.fn() }));
+const mock = vi.hoisted(() => ({ history: vi.fn(), quarters: vi.fn(), regime: vi.fn<typeof useRegimeData>() }));
 vi.mock("./txDaily", async importOriginal => ({ ...await importOriginal<typeof import("./txDaily")>(), default: mock.history }));
 vi.mock("./useTxQuarters", () => ({ useTxQuarters: mock.quarters }));
+vi.mock("./regimeData", () => ({ useRegimeData: mock.regime }));
 
 beforeEach(async () => {
   mock.quarters.mockReturnValue({ data: [], mutate: vi.fn() });
+  mock.regime.mockReturnValue({ sessions: undefined, comparisons: [], quarters: [], loading: false,
+    refreshing: false, error: false, refresh: vi.fn() });
   await i18n.changeLanguage("zh-tw");
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 const ready = { phase: "ready", freshness: "fresh", isRefreshing: false, marketSession: "closed" };
 const closes = [...Array.from({ length: 14 }, (_, i) => 1000 - i * 4), 950, 960, 961];
@@ -32,6 +38,54 @@ it("opens the second master's report and returns to the first master's reading",
 
   fireEvent.click(screen.getByRole("button", { name: "大師一號" }));
   expect(screen.getByRole("region", { name: "目前卦象" })).toBeTruthy();
+});
+
+it("switches between the original long report and the short report for the same market data", () => {
+  const cutoff = Date.parse("2026-10-23T13:45:00+08:00");
+  vi.spyOn(Date, "now").mockReturnValue(cutoff);
+  const day: TxSessionBar[] = Array.from({ length: 85 }, (_, index) => {
+    const c = 2000 - 2 * index;
+    const closedAt = cutoff + (index - 84) * 86_400_000;
+    return {
+      t: Number(new Date(closedAt).toISOString().slice(0, 10).replace(/-/g, "")),
+      closedAt, session: "day", contract: "202610", o: c, c, adjustment: 0,
+      h: index < 65 ? c + 10 : index >= 82 ? 1838 : c + 4,
+      l: index < 65 ? c - 10 : index === 80 ? 1810 : c - 4,
+      volume: index === 84 ? 150 : 100,
+    };
+  });
+  const quarters = Array.from({ length: 8 }, (_, index) => {
+    const c = 1800 - index;
+    return { t: cutoff / 1000 - (7 - index) * 900, o: c, h: c + 1, l: c - 1, c, v: 100 };
+  });
+  mock.history.mockReturnValue({ bars, state: ready, retry: vi.fn() });
+  mock.regime.mockReturnValue({
+    sessions: { day, night: [] }, quarters, loading: false, refreshing: false, error: false, refresh: vi.fn(),
+    comparisons: [{ market: "tsmc", bars: day.map(bar => ({ ...bar, v: bar.volume })) }],
+  });
+  render(<Guayao />);
+  fireEvent.click(screen.getByRole("button", { name: "大師二號" }));
+
+  const choices = within(screen.getByRole("group", { name: "波段方向" }));
+  const decision = within(screen.getByRole("region", { name: "接下來 3～5 個交易日，值得進場嗎？" }));
+  const long = choices.getByRole("button", { name: "波段多", pressed: true });
+  expect(decision.getByText("等待")).toBeTruthy();
+  expect(screen.getByText("往上先看到哪裡")).toBeTruthy();
+
+  fireEvent.click(choices.getByRole("button", { name: "波段空", pressed: false }));
+  expect(choices.getByRole("button", { name: "波段空", pressed: true })).toBeTruthy();
+  expect(decision.getByText("分批放空")).toBeTruthy();
+  expect(screen.getByText("1,830–1,836")).toBeTruthy();
+  expect(screen.getByText("1,839")).toBeTruthy();
+  expect(screen.getByText("1,810")).toBeTruthy();
+  expect(screen.getByText("收在這裡或更高，原想法失效")).toBeTruthy();
+  expect(screen.getByText("往下先看到哪裡")).toBeTruthy();
+  expect(screen.getByText(/小時線走低、其他市場跟跌/)).toBeTruthy();
+
+  fireEvent.click(long);
+  expect(choices.getByRole("button", { name: "波段多", pressed: true })).toBeTruthy();
+  expect(decision.getByText("等待")).toBeTruthy();
+  expect(screen.getByText("往上先看到哪裡")).toBeTruthy();
 });
 
 it("shows the official daily scope, explained hexagram and frozen alert, then marks its confirmation", () => {

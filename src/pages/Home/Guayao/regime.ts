@@ -7,6 +7,7 @@ export const markets = ["tsmc", "taiex", "nasdaq"] as const;
 export type ComparisonMarket = typeof markets[number];
 type ComparisonBar = Pick<HistoryPoint, "h" | "l" | "c" | "v"> & { closedAt: number };
 export type ComparisonHistory = { market: ComparisonMarket; bars: readonly ComparisonBar[] };
+export type SwingSide = "long" | "short";
 type Action = "wait" | "trial" | "build" | "buy";
 type Phase = 1 | 2 | 3 | 4 | 5 | 6;
 const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -37,7 +38,13 @@ function trueRanges(bars: readonly Pick<ComparisonBar, "h" | "l" | "c">[]) {
   return bars.slice(1).map((bar, i) => Math.max(bar.h - bar.l, Math.abs(bar.h - bars[i].c), Math.abs(bar.l - bars[i].c)));
 }
 
-export function analyzeRegime(sessions: TxSessions, references: readonly ComparisonHistory[], now: number, quarters: readonly HistoryPoint[] = []) {
+export function analyzeRegime(
+  sessions: TxSessions,
+  references: readonly ComparisonHistory[],
+  now: number,
+  quarters: readonly HistoryPoint[] = [],
+  side: SwingSide = "long",
+) {
   const day = last(sessions.day.filter(bar => bar.closedAt <= now));
   const night = last(sessions.night.filter(bar => bar.closedAt <= now));
   const latest = night && (!day || night.closedAt > day.closedAt) ? night : day;
@@ -110,8 +117,9 @@ export function analyzeRegime(sessions: TxSessions, references: readonly Compari
   const risingHistogram = histogram > priorHistogram && priorHistogram > last(histograms, 2)!;
   const crossedBelowMa5 = p < ma5 && previous.c >= ma5Before;
   const crossedBelowZero = histogram < 0 && priorHistogram > 0;
+  const previousChange = previous.c - bars[current - 2].c;
   const overheated = atr > 0 && rsi >= 75 && p - ma20 >= 2 * atr && volumeRatio >= 1.5 &&
-    change >= 0 && change < bars[current - 1].c - bars[current - 2].c && histogram <= priorHistogram;
+    change >= 0 && change < previousChange && histogram <= priorHistogram;
   const entries: [Trigram, boolean][] = [
     ["kan", atrPercent > atr80 && total <= -3],
     ["zhen", p > high20 && change > atr && volumeRatio >= 1.5],
@@ -163,24 +171,39 @@ export function analyzeRegime(sessions: TxSessions, references: readonly Compari
   const change5 = p - bars[current - 5].c;
   const dayTrend = p >= ma5 && change3 > 0 && change5 > 0 ? "up" :
     p <= ma5 && change3 < 0 && change5 < 0 ? "down" : "mixed";
-  const recentHigh = Math.max(...bars.slice(-6, -1).map(bar => bar.h)) - latest.adjustment;
-  const invalidation = Math.ceil(Math.min(...bars.slice(-3).map(bar => bar.l)) - latest.adjustment) - 1;
-  const targetSource = close > recentHigh ? "range" : "high";
-  // On a breakout, anchor the estimated target to the broken high so it does not move up with the entry price.
-  const target = Math.floor(recentHigh + (targetSource === "range" ? 1.5 * atr : 0));
-  const minEntry = Math.max(invalidation + 1, Math.ceil(ma5 - latest.adjustment));
-  const maxEntry = invalidation + Math.floor((target - invalidation) / 3);
-  const risk = close - invalidation;
-  const room = target - close;
-  const reason = dayTrend !== "up" ? "shortWeak" :
-    close > maxEntry || minEntry > maxEntry ? "room" :
-      timing.week === "missing" ? "weekMissing" : timing.week === "down" ? "weekDown" :
-        primary === "kan" || primary === "dui" ? "volatile" :
+  const short = side === "short";
+  const swingSign = short ? -1 : 1;
+  const alignedTrend = short ? "down" : "up";
+  const opposingTrend = short ? "up" : "down";
+  const priorFive = bars.slice(-6, -1);
+  const lastThree = bars.slice(-3);
+  const priorExtreme = (short ? Math.min(...priorFive.map(bar => bar.l)) :
+    Math.max(...priorFive.map(bar => bar.h))) - latest.adjustment;
+  const invalidation = short ? Math.floor(Math.max(...lastThree.map(bar => bar.h)) - latest.adjustment) + 1 :
+    Math.ceil(Math.min(...lastThree.map(bar => bar.l)) - latest.adjustment) - 1;
+  const targetSource = (close - priorExtreme) * swingSign > 0 ? "range" : short ? "low" : "high";
+  // Project from the broken boundary rather than from the latest close.
+  const extension = targetSource === "range" ? 1.5 * atr : 0;
+  const target = short ? Math.max(1, Math.ceil(priorExtreme - extension)) : Math.floor(priorExtreme + extension);
+  const average5 = ma5 - latest.adjustment;
+  // Reserving two thirds of the interval for the target keeps reward at least twice the risk.
+  const riskBudget = Math.floor((target - invalidation) * swingSign / 3);
+  const minEntry = short ? invalidation - riskBudget : Math.max(invalidation + 1, Math.ceil(average5));
+  const maxEntry = short ? Math.min(invalidation - 1, Math.floor(average5)) : invalidation + riskBudget;
+  const risk = (close - invalidation) * swingSign;
+  const room = (target - close) * swingSign;
+  const oversold = atr > 0 && rsi <= 25 && ma20 - p >= 2 * atr && volumeRatio >= 1.5 &&
+    change <= 0 && change > previousChange && histogram >= priorHistogram;
+  const outsideEntry = close > maxEntry || minEntry > maxEntry || (short && close < minEntry);
+  const reason = dayTrend !== alignedTrend ? "shortWeak" :
+    outsideEntry ? "room" :
+      timing.week === "missing" ? "weekMissing" : timing.week === opposingTrend ? short ? "weekUp" : "weekDown" :
+        primary === "kan" || (short ? oversold : primary === "dui") ? "volatile" :
           divergence ? "conflict" : timing.hour === "missing" ? "hourMissing" :
-            timing.hour !== "up" ? "hourWeak" :
-              !comparisons.some(reference => reference.comparable && (reference.recentMove ?? 0) > 0) ? "marketMissing" : "ready";
-  const action: Action = reason === "ready" ? (timing.week === "up" && volumeRatio >= 1.2 ? "build" : "trial") : "wait";
-  const swing = { ...timing, reason, dayTrend, change3, change5, reference: close,
+            timing.hour !== alignedTrend ? "hourWeak" :
+              !comparisons.some(reference => reference.comparable && (reference.recentMove ?? 0) * swingSign > 0) ? "marketMissing" : "ready";
+  const action: Action = reason === "ready" ? (timing.week === alignedTrend && volumeRatio >= 1.2 ? "build" : "trial") : "wait";
+  const swing = { ...timing, side, reason, dayTrend, change3, change5, reference: close,
     invalidation, target, targetSource, minEntry, maxEntry, risk, room };
 
   return { ...base, requiredSamples, action, analysis: {

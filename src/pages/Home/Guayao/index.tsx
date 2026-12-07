@@ -13,6 +13,7 @@ import { analyzeTx, forecastWindow, type Trigram } from "./analysis";
 import { assessHourlyObservation, hourlyScenarioPrices } from "./hourlyObservation";
 import { MarketPhaseReading, ReversalLabel, reversalColors } from "./MarketVisuals";
 import MasterTwo from "./MasterTwo";
+import type { SwingSide } from "./regime";
 import { ScenarioCards } from "./ScenarioCards";
 import artwork from "./trigram-landscapes.webp";
 import useTxDaily from "./txDaily";
@@ -50,6 +51,7 @@ function TrigramArtwork({ trigram, name }: { trigram?: Trigram; name?: string })
 export default function Guayao() {
   const { t } = useTranslation();
   const [second, setSecond] = useState(false);
+  const [swingSide, setSwingSide] = useState<SwingSide>("long");
   return (
     <ThemeProvider theme={analysisTheme}>
       <Box sx={{ height: "100%", overflowY: "auto", bgcolor: "#11191b", color: analysis.text, colorScheme: "dark" }}>
@@ -65,7 +67,10 @@ export default function Guayao() {
               </Button>
             ))}
           </Stack>
-          {second ? <MasterTwo artwork={(trigram, name) => <TrigramArtwork trigram={trigram} name={name} />} /> : <MasterOne />}
+          {second ? (
+            <MasterTwo side={swingSide} onSideChange={setSwingSide}
+              artwork={(trigram, name) => <TrigramArtwork trigram={trigram} name={name} />} />
+          ) : <MasterOne />}
         </Container>
       </Box>
     </ThemeProvider>

@@ -6,7 +6,7 @@ import { normalizeLanguage } from "../../../i18n";
 import { semanticTokens } from "../../../theme";
 import { formatMarketTime } from "../../../utils/marketAnalysis";
 import type { Trigram } from "./analysis";
-import { analyzeRegime, markets } from "./regime";
+import { analyzeRegime, markets, type SwingSide } from "./regime";
 import { useRegimeData } from "./regimeData";
 import { ScenarioCards } from "./ScenarioCards";
 
@@ -42,13 +42,22 @@ function Measure({ label, children, detail }: { label: string; children: ReactNo
   );
 }
 
-export default function MasterTwo({ artwork }: { artwork: (state?: Trigram, name?: string) => ReactNode }) {
+export default function MasterTwo({ artwork, side, onSideChange }: {
+  artwork: (state?: Trigram, name?: string) => ReactNode;
+  side: SwingSide;
+  onSideChange: (side: SwingSide) => void;
+}) {
   const { t, i18n } = useTranslation();
   const { sessions, comparisons, quarters, loading, refreshing, error, refresh } = useRegimeData();
-  const reading = analyzeRegime(sessions ?? { day: [], night: [] }, comparisons, Date.now(), quarters);
+  const reading = analyzeRegime(sessions ?? { day: [], night: [] }, comparisons, Date.now(), quarters, side);
   const { latest, analysis, samples, requiredSamples } = reading;
   const main = analysis?.matches[0];
   const action = error ? "wait" : reading.action;
+  const short = side === "short";
+  const swingCopy = short ? "regime.swing.short" : "regime.swing";
+  const entryScenario = short ? "down" : "up";
+  const entryColor = short ? semanticTokens.market.loss : mint;
+  const actionKey = short && action !== "wait" ? `${swingCopy}.actions.${action}` : `regime.actions.${action}`;
   const session = latest && t(`regime.${latest.session}`);
   const number = new Intl.NumberFormat(normalizeLanguage(i18n.resolvedLanguage), { maximumFractionDigits: 2 });
   const date = new Intl.DateTimeFormat(normalizeLanguage(i18n.resolvedLanguage), {
@@ -73,12 +82,25 @@ export default function MasterTwo({ artwork }: { artwork: (state?: Trigram, name
           <Typography component="h1" sx={{ fontSize: { xs: "1.65rem", md: "2.2rem" }, fontWeight: 850, letterSpacing: "-0.03em" }}>
             {t("regime.title")}
           </Typography>
-          <Typography variant="body2" color={colors.textMuted}>{t("regime.swing.summary")}</Typography>
+          <Typography variant="body2" color={colors.textMuted}>{t(`${swingCopy}.summary`)}</Typography>
         </Box>
         <Button variant="outlined" startIcon={<RefreshIcon />} disabled={refreshing} onClick={refresh}
           sx={{ textTransform: "none", color: mint, borderColor: "#52776a" }}>
           {t("guayao.refresh")}
         </Button>
+      </Stack>
+
+      <Stack role="group" aria-label={t("regime.swing.sideLabel")} direction="row" spacing={0.75}
+        sx={{ alignSelf: "flex-start", p: 0.5, bgcolor: colors.inset, border: `1px solid ${colors.borderSubtle}`, borderRadius: "10px" }}>
+        {(["long", "short"] as const).map(option => (
+          <Button key={option} aria-pressed={option === side} onClick={() => onSideChange(option)}
+            sx={{ px: 2, borderRadius: "7px", fontWeight: 750, textTransform: "none",
+              color: option === side ? mint : colors.textMuted,
+              bgcolor: option === side ? "#29463e" : "transparent",
+              "&:hover": { bgcolor: option === side ? "#35564d" : "#21332f" } }}>
+            {t(`regime.swing.sides.${option}`)}
+          </Button>
+        ))}
       </Stack>
 
       <Box component="section" aria-labelledby="regime-decision" sx={{
@@ -91,12 +113,12 @@ export default function MasterTwo({ artwork }: { artwork: (state?: Trigram, name
               <Typography id="regime-decision" component="h2" fontWeight={750}>{t("regime.swing.heading")}</Typography>
               <Chip size="small" label={t("regime.position")} sx={{ color: mint, bgcolor: "#17352f" }} />
             </Stack>
-            <Typography component="p" sx={{ color: loading ? colors.textMuted : mint, fontSize: { xs: "2rem", sm: "3rem" },
-              fontWeight: 850, lineHeight: 1.2, mt: 1, mb: 1 }}>
-              {loading ? "…" : t(`regime.actions.${action}`)}
+            <Typography component="p" sx={{ color: loading ? colors.textMuted : action === "wait" ? mint : entryColor,
+              fontSize: { xs: "2rem", sm: "3rem" }, fontWeight: 850, lineHeight: 1.2, mt: 1, mb: 1 }}>
+              {loading ? "…" : t(actionKey)}
             </Typography>
             <Typography role="status" variant="body2" sx={{ lineHeight: 1.75 }}>
-              {dataNote ?? t(reason ? `regime.swing.reason.${reason}` : "regime.actionNote.wait")}
+              {dataNote ?? t(reason ? `${swingCopy}.reason.${reason}` : "regime.actionNote.wait")}
             </Typography>
             {latest && (
               <Typography component="time" dateTime={new Date(latest.closedAt).toISOString()} variant="caption"
@@ -116,19 +138,19 @@ export default function MasterTwo({ artwork }: { artwork: (state?: Trigram, name
             {swing ? (
               <>
                 <Box sx={tiles}>
-                  <Measure label={t("regime.swing.entry")}
-                    detail={t(entryWindow ? "regime.swing.entryDetail" : "regime.swing.noEntryDetail")}>
+                  <Measure label={t(`${swingCopy}.entry`)}
+                    detail={t(`${swingCopy}.${entryWindow ? "entryDetail" : "noEntryDetail"}`)}>
                     {entryWindow ? `${fmt(entryWindow.minEntry)}–${fmt(entryWindow.maxEntry)}` : t("regime.swing.noEntry")}
                   </Measure>
-                  <Measure label={t("regime.swing.invalidation")} detail={t("regime.swing.invalidationDetail")}>
+                  <Measure label={t(`${swingCopy}.invalidation`)} detail={t(`${swingCopy}.invalidationDetail`)}>
                     {fmt(swing.invalidation)}
                   </Measure>
-                  <Measure label={t("regime.swing.target")} detail={t(`regime.swing.${swing.targetSource}`)}>
+                  <Measure label={t(`${swingCopy}.target`)} detail={t(`${swingCopy}.${swing.targetSource}`)}>
                     {fmt(swing.target)}
                   </Measure>
                 </Box>
                 <Typography variant="body2" sx={{ mt: 1.5, lineHeight: 1.7 }}>
-                  {t(swing.room > 0 ? "regime.swing.distance" : "regime.swing.expiredTarget",
+                  {t(`${swingCopy}.${swing.room > 0 ? "distance" : "expiredTarget"}`,
                     { close: fmt(swing.reference), room: fmt(swing.room), risk: fmt(swing.risk) })}
                 </Typography>
                 <Typography variant="body2" color={colors.textMuted} sx={{ mt: 0.75, lineHeight: 1.7 }}>
@@ -316,17 +338,21 @@ export default function MasterTwo({ artwork }: { artwork: (state?: Trigram, name
             ) : <Typography variant="body2" color={colors.textMuted}>{dataNote}</Typography>}
           </Section>
 
-            <Section title={t("regime.thesis")}>
-              <Typography variant="body2" sx={{ mb: 1.25 }}>{t("regime.positionInfo")}</Typography>
-              <Stack spacing={1}>
-                {[["facts", "factText"], ["assumption", "assumptionText"], ["thesisInvalid", "thesisInvalidText"]].map(([label, body]) => (
-                  <Typography key={label} variant="body2" color={colors.textMuted}>
-                    <Box component="strong" sx={{ color: colors.text }}>{t(`regime.${label}`)} · </Box>{t(`regime.${body}`)}
-                  </Typography>
-                ))}
-              </Stack>
-              <Typography variant="caption" color={colors.textMuted} component="p" sx={{ mt: 1.25 }}>{t("regime.priceFacts")}</Typography>
-            </Section>
+          <Section title={t("regime.thesis")}>
+            <Typography variant="body2" sx={{ mb: 1.25 }}>{t("regime.positionInfo")}</Typography>
+            <Stack spacing={1}>
+              {[
+                ["facts", "regime.factText"],
+                ["assumption", short ? `${swingCopy}.assumptionText` : "regime.assumptionText"],
+                ["thesisInvalid", "regime.thesisInvalidText"],
+              ].map(([label, body]) => (
+                <Typography key={label} variant="body2" color={colors.textMuted}>
+                  <Box component="strong" sx={{ color: colors.text }}>{t(`regime.${label}`)} · </Box>{t(body)}
+                </Typography>
+              ))}
+            </Stack>
+            <Typography variant="caption" color={colors.textMuted} component="p" sx={{ mt: 1.25 }}>{t("regime.priceFacts")}</Typography>
+          </Section>
 
           <Section title={t("regime.scenarios")}>
             {levels && swing ? (
@@ -335,13 +361,13 @@ export default function MasterTwo({ artwork }: { artwork: (state?: Trigram, name
                 <ScenarioCards items={["up", "down", "steady"].map((key, index) => ({
                   id: key,
                   title: t(`regime.nextKeys.${index}`),
-                  color: [mint, "#f1cb8c", "#c0d1dc"][index],
-                  detail: t(index === 0 && !entryWindow ? "regime.swing.noWindow" : `regime.swing.${key}`,
+                  color: key === "steady" ? "#c0d1dc" : key === entryScenario ? entryColor : "#f1cb8c",
+                  detail: t(key === entryScenario && !entryWindow ? "regime.swing.noWindow" : `${swingCopy}.${key}`,
                     { price: fmt(swing.invalidation), low: fmt(swing.minEntry), high: fmt(swing.maxEntry) }),
                 }))} />
                 <Typography component="h3" variant="body2" fontWeight={750} sx={{ mt: 2 }}>{t("regime.counter")}</Typography>
                 <Box component="ul" sx={{ pl: 2.75, my: 0.75, color: colors.textMuted }}>
-                  <Typography component="li" variant="body2">{t("regime.swing.supportTest", { price: fmt(swing.invalidation) })}</Typography>
+                  <Typography component="li" variant="body2">{t(`${swingCopy}.supportTest`, { price: fmt(swing.invalidation) })}</Typography>
                   {[1, 2].map(index => (
                     <Typography key={index} component="li" variant="body2">
                       {main ? t(`regime.tests.${main}.${index}`, { up: fmt(levels.up), ma5: fmt(levels.ma5), ma20: fmt(levels.ma20) }) :

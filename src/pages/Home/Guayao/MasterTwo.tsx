@@ -57,7 +57,7 @@ export default function MasterTwo({ artwork, side, onSideChange }: {
   const swingCopy = short ? "regime.swing.short" : "regime.swing";
   const entryScenario = short ? "down" : "up";
   const entryColor = short ? semanticTokens.market.loss : mint;
-  const actionKey = short && action !== "wait" ? `${swingCopy}.actions.${action}` : `regime.actions.${action}`;
+  const actionKey = action === "hold" ? "regime.swing.short.actions.hold" : `regime.actions.${action}`;
   const session = latest && t(`regime.${latest.session}`);
   const number = new Intl.NumberFormat(normalizeLanguage(i18n.resolvedLanguage), { maximumFractionDigits: 2 });
   const date = new Intl.DateTimeFormat(normalizeLanguage(i18n.resolvedLanguage), {
@@ -74,6 +74,8 @@ export default function MasterTwo({ artwork, side, onSideChange }: {
   const swing = analysis?.swing;
   const entryWindow = swing && swing.minEntry <= swing.maxEntry ? swing : undefined;
   const reason = swing?.reason === "ready" && swing.week === "mixed" ? "readyMixed" : swing?.reason;
+  const distance = short && swing && swing.risk <= 0 ? "invalidationReached" :
+    swing && swing.room <= 0 ? "expiredTarget" : "distance";
 
   return (
     <Stack spacing={2.5}>
@@ -111,7 +113,7 @@ export default function MasterTwo({ artwork, side, onSideChange }: {
           <Box sx={{ minWidth: 0 }}>
             <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
               <Typography id="regime-decision" component="h2" fontWeight={750}>{t("regime.swing.heading")}</Typography>
-              <Chip size="small" label={t("regime.position")} sx={{ color: mint, bgcolor: "#17352f" }} />
+              {!short && <Chip size="small" label={t("regime.position")} sx={{ color: mint, bgcolor: "#17352f" }} />}
             </Stack>
             <Typography component="p" sx={{ color: loading ? colors.textMuted : action === "wait" ? mint : entryColor,
               fontSize: { xs: "2rem", sm: "3rem" }, fontWeight: 850, lineHeight: 1.2, mt: 1, mb: 1 }}>
@@ -150,8 +152,10 @@ export default function MasterTwo({ artwork, side, onSideChange }: {
                   </Measure>
                 </Box>
                 <Typography variant="body2" sx={{ mt: 1.5, lineHeight: 1.7 }}>
-                  {t(`${swingCopy}.${swing.room > 0 ? "distance" : "expiredTarget"}`,
-                    { close: fmt(swing.reference), room: fmt(swing.room), risk: fmt(swing.risk) })}
+                  {t(`${swingCopy}.${distance}`, {
+                    close: fmt(swing.reference), room: fmt(swing.room), risk: fmt(swing.risk),
+                    ...(short && { basis: t(`${swingCopy}.${swing.alignedHourClose === undefined ? "sessionClose" : "hourClose"}`) }),
+                  })}
                 </Typography>
                 <Typography variant="body2" color={colors.textMuted} sx={{ mt: 0.75, lineHeight: 1.7 }}>
                   {t("regime.swing.exitTime")}{" "}{t("regime.swing.review")}
@@ -339,7 +343,7 @@ export default function MasterTwo({ artwork, side, onSideChange }: {
           </Section>
 
           <Section title={t("regime.thesis")}>
-            <Typography variant="body2" sx={{ mb: 1.25 }}>{t("regime.positionInfo")}</Typography>
+            {!short && <Typography variant="body2" sx={{ mb: 1.25 }}>{t("regime.positionInfo")}</Typography>}
             <Stack spacing={1}>
               {[
                 ["facts", "regime.factText"],

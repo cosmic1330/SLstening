@@ -48,22 +48,23 @@ it("switches between the original long report and the short report for the same 
     const closedAt = cutoff + (index - 84) * 86_400_000;
     return {
       t: Number(new Date(closedAt).toISOString().slice(0, 10).replace(/-/g, "")),
-      closedAt, session: "day", contract: "202610", o: c, c, adjustment: 0,
+      closedAt, session: "day", contract: "202611", o: c, c, adjustment: 0,
       h: index < 65 ? c + 10 : index >= 82 ? 1838 : c + 4,
       l: index < 65 ? c - 10 : index === 80 ? 1810 : c - 4,
       volume: index === 84 ? 150 : 100,
     };
   });
   const quarters = Array.from({ length: 8 }, (_, index) => {
-    const c = 1800 - index;
+    const c = 1839 - index;
     return { t: cutoff / 1000 - (7 - index) * 900, o: c, h: c + 1, l: c - 1, c, v: 100 };
   });
   mock.history.mockReturnValue({ bars, state: ready, retry: vi.fn() });
-  mock.regime.mockReturnValue({
+  const regime = {
     sessions: { day, night: [] }, quarters, loading: false, refreshing: false, error: false, refresh: vi.fn(),
-    comparisons: [{ market: "tsmc", bars: day.map(bar => ({ ...bar, v: bar.volume })) }],
-  });
-  render(<Guayao />);
+    comparisons: [{ market: "tsmc" as const, bars: day.map(bar => ({ ...bar, v: bar.volume })) }],
+  };
+  mock.regime.mockReturnValue(regime);
+  const view = render(<Guayao />);
   fireEvent.click(screen.getByRole("button", { name: "大師二號" }));
 
   const choices = within(screen.getByRole("group", { name: "波段方向" }));
@@ -74,13 +75,28 @@ it("switches between the original long report and the short report for the same 
 
   fireEvent.click(choices.getByRole("button", { name: "波段空", pressed: false }));
   expect(choices.getByRole("button", { name: "波段空", pressed: true })).toBeTruthy();
-  expect(decision.getByText("分批放空")).toBeTruthy();
+  expect(decision.getByText("持有")).toBeTruthy();
+  expect(decision.queryByText("空手")).toBeNull();
   expect(screen.getByText("1,830–1,836")).toBeTruthy();
   expect(screen.getByText("1,839")).toBeTruthy();
   expect(screen.getByText("1,810")).toBeTruthy();
-  expect(screen.getByText("收在這裡或更高，原想法失效")).toBeTruthy();
-  expect(screen.getByText("往下先看到哪裡")).toBeTruthy();
+  expect(screen.getByText("賣出放空區間")).toBeTruthy();
+  expect(screen.getByText("買入回補目標")).toBeTruthy();
+  expect(screen.getByText("買入回補停損")).toBeTruthy();
   expect(screen.getByText(/小時線走低、其他市場跟跌/)).toBeTruthy();
+  expect(screen.getByText(/以最新完整小時線收盤 1,832 點計算/)).toBeTruthy();
+
+  const evening = cutoff + 195 * 60_000;
+  vi.mocked(Date.now).mockReturnValue(evening);
+  const eveningQuotes = quarters.map((_, index) => {
+    const c = 1900 - index;
+    return { t: evening / 1000 - (7 - index) * 900, o: c, h: c + 1, l: c - 1, c, v: 100 };
+  });
+  mock.regime.mockReturnValue({ ...regime, quarters: [quarters[7], ...eveningQuotes] });
+  view.rerender(<Guayao />);
+  expect(decision.getByText("等待")).toBeTruthy();
+  expect(decision.queryByText("持有")).toBeNull();
+  expect(screen.getByText(/最新完整小時線收盤 1,893 點已到或超過失效價/)).toBeTruthy();
 
   fireEvent.click(long);
   expect(choices.getByRole("button", { name: "波段多", pressed: true })).toBeTruthy();

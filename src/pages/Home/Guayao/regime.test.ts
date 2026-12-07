@@ -138,12 +138,13 @@ const shortMarket = () => {
     adjustment: index >= 83 ? 100 : 0,
   }));
   const comparisons: ComparisonHistory[] = [{ market: "tsmc", bars: day.map(bar => ({ ...bar, v: bar.volume })) }];
-  const quotes = Array.from({ length: 8 }, (_, index) => {
-    const c = 1800 - index;
-    return { t: cutoff / 1000 - (7 - index) * 900, o: c, h: c + 1, l: c - 1, c, v: 100 };
-  });
-  return { day, comparisons, quotes, cutoff };
+  return { day, comparisons, quotes: shortQuotes(cutoff, 1732), cutoff };
 };
+
+const shortQuotes = (end: number, close: number) => Array.from({ length: 8 }, (_, index) => {
+  const c = close + 7 - index;
+  return { t: end / 1000 - (7 - index) * 900, o: c, h: c + 1, l: c - 1, c, v: 100 };
+});
 
 it("evaluates a selected swing short in current-contract prices while the long setup waits", () => {
   const { day, comparisons, quotes, cutoff } = shortMarket();
@@ -153,17 +154,64 @@ it("evaluates a selected swing short in current-contract prices while the long s
     side: "short", reason: "ready", week: "down", dayTrend: "down", hour: "down",
     reference: 1732, target: 1710, targetSource: "low", invalidation: 1739, minEntry: 1730, maxEntry: 1736, risk: 7, room: 22,
   });
-  expect(result.action).toBe("build");
+  expect(result.action).toBe("hold");
   expect(analyzeRegime(sessions, comparisons, cutoff, quotes).action).toBe("wait");
 });
 
 it.each([
-  [1830, "build", "ready"],
+  [1730, "hold", "ready", 9, 20],
+  [1736, "hold", "ready", 3, 26],
+  [1729, "wait", "room", 10, 19],
+  [1737, "wait", "room", 2, 27],
+  [1739, "wait", "room", 0, 29],
+  [1793, "wait", "room", -54, 83],
+  [1710, "wait", "room", 29, 0],
+  [1700, "wait", "room", 39, -10],
+])("evaluates a fresh hourly short entry and its remaining room at %i", (price, action, reason, risk, room) => {
+  const { day, comparisons, quotes, cutoff } = shortMarket();
+  const evening = cutoff + 195 * 60_000;
+  const result = analyzeRegime({ day, night: [] }, comparisons, evening,
+    [quotes[7], ...shortQuotes(evening, price)], "short");
+  expect(result.action).toBe(action);
+  expect(result.analysis?.swing).toMatchObject({ reference: price, reason, risk, room });
+});
+
+it("allows a short entry when the current hourly close returns to the range", () => {
+  const { day, comparisons, cutoff } = shortMarket();
+  day[84] = { ...day[84], c: 1829 };
+  const evening = cutoff + 195 * 60_000;
+  const result = analyzeRegime({ day, night: [] }, comparisons, evening,
+    [shortQuotes(cutoff, 1729)[7], ...shortQuotes(evening, 1732)], "short");
+  expect(result.action).toBe("hold");
+  expect(result.analysis?.swing).toMatchObject({ reference: 1732, reason: "ready" });
+});
+
+it("withholds a short entry when the hourly series does not match the official contract close", () => {
+  const { day, comparisons, quotes, cutoff } = shortMarket();
+  const evening = cutoff + 195 * 60_000;
+  const result = analyzeRegime({ day, night: [] }, comparisons, evening,
+    [{ ...quotes[7], c: 1733 }, ...shortQuotes(evening, 1732)], "short");
+  expect(result.action).toBe("wait");
+  expect(result.analysis?.swing).toMatchObject({ reason: "hourUnaligned", reference: 1732 });
+});
+
+it("withholds a short entry after the reference contract expires even when the quotes align", () => {
+  const { day, comparisons, quotes, cutoff } = shortMarket();
+  day[84] = { ...day[84], contract: "202610" };
+  const evening = cutoff + 195 * 60_000;
+  const result = analyzeRegime({ day, night: [] }, comparisons, evening,
+    [quotes[7], ...shortQuotes(evening, 1732)], "short");
+  expect(result.action).toBe("wait");
+  expect(result.analysis?.swing.reason).toBe("hourUnaligned");
+});
+
+it.each([
+  [1830, "hold", "ready"],
   [1829, "wait", "room"],
 ])("checks the lowest acceptable short entry against a close of %i", (close, action, reason) => {
-  const { day, comparisons, quotes, cutoff } = shortMarket();
+  const { day, comparisons, cutoff } = shortMarket();
   day[84] = { ...day[84], c: close };
-  const result = analyzeRegime({ day, night: [] }, comparisons, cutoff, quotes, "short");
+  const result = analyzeRegime({ day, night: [] }, comparisons, cutoff, shortQuotes(cutoff, close - 100), "short");
   expect(result.analysis?.swing).toMatchObject({ minEntry: 1730, reason });
   expect(result.action).toBe(action);
 });
@@ -176,7 +224,7 @@ it("waits on a swing short until complete hourly bars and a comparable market co
   expect(incomplete.action).toBe("wait");
 
   const risingHours = quotes.map((quote, index) => {
-    const c = 1800 + index;
+    const c = 1725 + index;
     return { ...quote, o: c, h: c + 1, l: c - 1, c };
   });
   const opposed = analyzeRegime(sessions, comparisons, cutoff, risingHours, "short");
@@ -188,15 +236,15 @@ it("waits on a swing short until complete hourly bars and a comparable market co
   expect(unsupported.action).toBe("wait");
 });
 
-it("uses a smaller swing short when weekly direction is mixed and waits when it rises", () => {
+it("signals a swing short when weekly direction is mixed and waits when it rises", () => {
   const { day, comparisons, quotes, cutoff } = shortMarket();
   const mixed = day.map((bar, i) => {
     if (i !== 72) return bar;
     return { ...bar, o: 1842, c: 1842, h: 1846, l: 1838 };
   });
-  const trial = analyzeRegime({ day: mixed, night: [] }, comparisons, cutoff, quotes, "short");
-  expect(trial.analysis?.swing).toMatchObject({ week: "mixed", reason: "ready" });
-  expect(trial.action).toBe("trial");
+  const hold = analyzeRegime({ day: mixed, night: [] }, comparisons, cutoff, quotes, "short");
+  expect(hold.analysis?.swing).toMatchObject({ week: "mixed", reason: "ready" });
+  expect(hold.action).toBe("hold");
 
   const rising = mixed.map((bar, i) => {
     if (i !== 65 && i !== 72) return bar;
@@ -209,9 +257,9 @@ it("uses a smaller swing short when weekly direction is mixed and waits when it 
 });
 
 it("anchors a short projection to the prior low and waits if price has already passed its target", () => {
-  const { day, comparisons, quotes, cutoff } = shortMarket();
+  const { day, comparisons, cutoff } = shortMarket();
   day[84] = { ...day[84], c: 1770, l: 1770 };
-  const result = analyzeRegime({ day, night: [] }, comparisons, cutoff, quotes, "short");
+  const result = analyzeRegime({ day, night: [] }, comparisons, cutoff, shortQuotes(cutoff, 1670), "short");
   expect(result.analysis?.swing).toMatchObject({ targetSource: "range", reference: 1670, reason: "room" });
   expect(result.analysis!.swing.target).toBeGreaterThanOrEqual(1670);
   expect(result.analysis!.swing.target).toBeLessThan(1710);

@@ -4,6 +4,13 @@ import { getTaipeiDateTimeParts, taipeiMinutesSinceMidnight } from "../../../uti
 const quarter = 15 * 60_000;
 export const txHourMs = 4 * quarter;
 
+export function txMonthlyExpiryAt(contract: string) {
+  const year = Number(contract.slice(0, 4));
+  const month = Number(contract.slice(4)) - 1;
+  const wednesday = 15 + (10 - new Date(Date.UTC(year, month, 15)).getUTCDay()) % 7;
+  return Date.UTC(year, month, wednesday, 5, 30); // 13:30 Taipei time
+}
+
 export function txSessionStartAt(timestamp: number) {
   const parts = getTaipeiDateTimeParts(timestamp);
   if (!parts || parts.weekday === "Sun") return undefined;

@@ -1,7 +1,7 @@
 import type { HistoryPoint } from "../../../../src-tauri/bindings/HistoryPoint";
 import type { Forecast } from "./analysis";
 import type { TxDailyBar } from "./txDaily";
-import { collectTxHours, txHourMs } from "./txHourly";
+import { collectTxHours, txHourMs, txMonthlyExpiryAt } from "./txHourly";
 
 export function hourlyScenarioPrices(day: TxDailyBar, reference: Forecast) {
   const close = day.c - day.adjustment;
@@ -19,12 +19,11 @@ export function assessHourlyObservation(day: TxDailyBar, reference: Forecast, qu
   const year = Math.floor(day.t / 10_000);
   const month = Math.floor(day.t / 100) % 100 - 1;
   const dayOfMonth = day.t % 100;
-  const expiry = 15 + (10 - new Date(Date.UTC(year, month, 15)).getUTCDay()) % 7;
-  if (reference.contract !== day.contract || (Math.floor(day.t / 100) === Number(day.contract) && dayOfMonth >= expiry)) {
+  const officialCloseAt = Date.UTC(year, month, dayOfMonth, 5, 45);
+  if (reference.contract !== day.contract || officialCloseAt >= txMonthlyExpiryAt(day.contract)) {
     return { status: "roll" } as const;
   }
 
-  const officialCloseAt = Date.UTC(year, month, dayOfMonth, 5, 45);
   const { bars, closes } = collectTxHours(quarters, now);
   const closeOfDay = 13.75 * txHourMs;
   if ([...closes.keys()].some(timestamp => timestamp > officialCloseAt &&

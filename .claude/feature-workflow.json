@@ -1,0 +1,28 @@
+{
+  "repo": {
+    "base_branch": "release",
+    "branch_prefix": "feature/",
+    "pr_as_draft": true,
+    "labels": {
+      "frontend": "frontend",
+      "backend": "backend",
+      "test": "test",
+      "status_in_review": "status::in-review",
+      "status_changes_requested": "status::changes-requested"
+    }
+  },
+  "review": {
+    "result_mode": "async",
+    "mark_pr_ready_before_review": true
+  },
+  "commands": {
+    "install": "pnpm install --frozen-lockfile",
+    "lint": "pnpm lint && pnpm typecheck",
+    "unit_test": "pnpm test:frontend && cargo test --locked --manifest-path src-tauri/Cargo.toml"
+  },
+  "workflow": {
+    "confirm_plan_before_creating": true,
+    "max_fix_rounds": 2,
+    "parallel_dev": false
+  }
+}

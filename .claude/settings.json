@@ -1,0 +1,29 @@
+{
+  "enabledMcpjsonServers": ["n8n"],
+  "permissions": {
+    "allow": [
+      "mcp__n8n",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git ls-remote:*)",
+      "Bash(git fetch:*)",
+      "Bash(git switch:*)",
+      "Bash(git checkout:*)",
+      "Bash(git pull --ff-only:*)",
+      "Bash(git merge origin/*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push -u origin feature/*)",
+      "Bash(git push origin feature/*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push origin master:*)",
+      "Bash(git push origin release:*)"
+    ]
+  }
+}

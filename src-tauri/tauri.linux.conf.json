@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/slistening.desktop"
+      },
+      "rpm": {
+        "desktopTemplate": "linux/slistening.desktop"
+      }
+    }
+  }
+}

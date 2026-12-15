@@ -1,14 +1,17 @@
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { Box, Button, Chip, LinearProgress, Stack, Typography } from "@mui/material";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { normalizeLanguage } from "../../../i18n";
 import { semanticTokens } from "../../../theme";
 import { formatMarketTime } from "../../../utils/marketAnalysis";
 import type { Trigram } from "./analysis";
+import { JiaobeiPanel } from "./JiaobeiPanel";
+import { JiaobeiReport, type MasterTwoCast } from "./JiaobeiReport";
 import { analyzeRegime, markets, type SwingSide } from "./regime";
 import { useRegimeData } from "./regimeData";
 import { ScenarioCards } from "./ScenarioCards";
+import type { TxDailyBar } from "./txDaily";
 
 const { analysis: colors } = semanticTokens;
 const mint = "#aae6d1";
@@ -42,12 +45,14 @@ function Measure({ label, children, detail }: { label: string; children: ReactNo
   );
 }
 
-export default function MasterTwo({ artwork, side, onSideChange }: {
+export default function MasterTwo({ artwork, daily, side, onSideChange }: {
   artwork: (state?: Trigram, name?: string) => ReactNode;
+  daily: readonly TxDailyBar[];
   side: SwingSide;
   onSideChange: (side: SwingSide) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [cast, setCast] = useState<MasterTwoCast>();
   const { sessions, comparisons, quarters, loading, refreshing, error, refresh } = useRegimeData();
   const reading = analyzeRegime(sessions ?? { day: [], night: [] }, comparisons, Date.now(), quarters, side);
   const { latest, analysis, samples, requiredSamples } = reading;
@@ -74,8 +79,28 @@ export default function MasterTwo({ artwork, side, onSideChange }: {
   const swing = analysis?.swing;
   const entryWindow = swing && swing.minEntry <= swing.maxEntry ? swing : undefined;
   const reason = swing?.reason === "ready" && swing.week === "mixed" ? "readyMixed" : swing?.reason;
+  const decisionNote = dataNote ?? t(reason ? `${swingCopy}.reason.${reason}` : "regime.actionNote.wait");
+  let waitingDetail: string | undefined;
+  if (action === "wait" && swing && !dataNote) {
+    const price = fmt(swing.reference);
+    if (swing.risk <= 0) {
+      waitingDetail = t("regime.swing.waitDetail.invalidated", { price, level: fmt(swing.invalidation) });
+    } else if (swing.room <= 0) {
+      waitingDetail = t("regime.swing.waitDetail.targetReached", { price, level: fmt(swing.target) });
+    } else if (entryWindow) {
+      const { minEntry, maxEntry } = entryWindow;
+      const gap = Math.max(minEntry - swing.reference, swing.reference - maxEntry, 0);
+      waitingDetail = t(gap > 0 ? "regime.swing.waitDetail.outside" : "regime.swing.waitDetail.inside", {
+        price, low: fmt(minEntry), high: fmt(maxEntry), gap: fmt(gap),
+      });
+    } else {
+      waitingDetail = t("regime.swing.waitDetail.noRange");
+    }
+  }
   const distance = short && swing && swing.risk <= 0 ? "invalidationReached" :
     swing && swing.room <= 0 ? "expiredTarget" : "distance";
+
+  if (cast) return <JiaobeiReport cast={cast} onBack={() => setCast(undefined)} />;
 
   return (
     <Stack spacing={2.5}>
@@ -105,6 +130,21 @@ export default function MasterTwo({ artwork, side, onSideChange }: {
         ))}
       </Stack>
 
+      <JiaobeiPanel daily={daily} master="two" onCast={snapshot => setCast({
+        master: "two", snapshot, side,
+        background: {
+          action: loading ? undefined : action,
+          note: decisionNote,
+          levels: dataNote || !swing ? undefined : {
+            reference: swing.reference,
+            basis: short && swing.alignedHourClose !== undefined ? "hour" : "session",
+            entry: entryWindow ? { low: entryWindow.minEntry, high: entryWindow.maxEntry } : undefined,
+            invalidation: swing.invalidation,
+            target: swing.target,
+          },
+        },
+      })} />
+
       <Box component="section" aria-labelledby="regime-decision" sx={{
         ...card, p: { xs: 2.5, sm: 4 }, borderColor: "#49685f",
         background: "radial-gradient(ellipse at top right, #314c43 0%, #1d302b 48%, #192824 100%)",
@@ -120,8 +160,13 @@ export default function MasterTwo({ artwork, side, onSideChange }: {
               {loading ? "…" : t(actionKey)}
             </Typography>
             <Typography role="status" variant="body2" sx={{ lineHeight: 1.75 }}>
-              {dataNote ?? t(reason ? `${swingCopy}.reason.${reason}` : "regime.actionNote.wait")}
+              {decisionNote}
             </Typography>
+            {waitingDetail && (
+              <Typography variant="body2" color={colors.textMuted} sx={{ mt: 0.75, lineHeight: 1.7 }}>
+                {waitingDetail}
+              </Typography>
+            )}
             {latest && (
               <Typography component="time" dateTime={new Date(latest.closedAt).toISOString()} variant="caption"
                 sx={{ display: "block", mt: 1.25, color: colors.textMuted }}>

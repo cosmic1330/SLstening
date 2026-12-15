@@ -38,6 +38,13 @@
   },
   "regime": {
     "swing": {
+      "waitDetail": {
+        "invalidated": "The reference price of {{price}} has reached or crossed {{level}}, the swing invalidation level. Reassess this side.",
+        "targetReached": "The reference price of {{price}} has reached or crossed the {{level}} swing target. The projected move has played out.",
+        "outside": "The reference price of {{price}} is {{gap}} points outside the {{low}}–{{high}} swing range. Recheck direction if it returns.",
+        "inside": "The reference price of {{price}} is inside the {{low}}–{{high}} swing range. Watch for the condition shown above.",
+        "noRange": "There is no usable swing watch range yet. Reassess after the next close."
+      },
       "sideLabel": "Swing direction",
       "sides": {
         "long": "Swing long",
@@ -355,6 +362,105 @@
         "Stretched and slowing",
         "The price is far above average. Volume is high while the rise is slowing."
       ]
+    }
+  },
+  "jiaobei": {
+    "title": "TX Jiaobei",
+    "cast": "Cast jiaobei",
+    "period": { "m15": "15 minutes", "m60": "60 minutes", "day": "1 day" },
+    "status": {
+      "waiting": "Waiting for a usable TX quote."
+    },
+    "observed": "Sampled at {{at}} · Watch until {{until}} (Taipei time)",
+    "replayReady": "Cast with the latest available quote at {{time}} (Taipei time).",
+    "replay": "Latest quote replay · {{time}} (Taipei time)",
+    "report": {
+      "entry": "Check your chosen side against the current session and see which levels matter over the next hour.",
+      "animationLabel": "Two jiaobei blocks tumbling",
+      "casting": "Casting jiaobei…",
+      "back": "Back to Master Two",
+      "title": "Master Two’s Jiaobei Report",
+      "first": {
+        "entry": "Use this session’s prices to watch for a reversal and find the levels that matter over the next hour.",
+        "title": "Master One’s Jiaobei Report",
+        "back": "Back to Master One",
+        "headline": {
+          "up": "Short-term momentum is pointing up",
+          "down": "Short-term momentum is pointing down",
+          "wait": "The short-term direction is unclear. Watch both ends of the range."
+        },
+        "reached": { "up": "The quote reached the bullish reversal level", "down": "The quote reached the bearish reversal level" },
+        "reversalTitle": "Reversal watch",
+        "level": {
+          "up": "The {{date}} day session set the bullish reversal level at {{price}} points.",
+          "down": "The {{date}} day session set the bearish reversal level at {{price}} points."
+        },
+        "remaining": "The quote at the time of the cast was {{points}} points from the watch level.",
+        "dailyGap": "The last day-session close was {{price}}, {{points}} points from the watch level.",
+        "dailyReached": "The last day-session close of {{price}} reached the watch level.",
+        "reachedNote": "The quote reached the watch level. Watch whether it holds beyond that level.",
+        "unaligned": "The quote has not been matched to the daily contract, so the distance is unavailable.",
+        "closeConfirms": "An intraday touch is a sign to watch. The regular-session close confirms a daily reversal.",
+        "noLevel": "The daily data at the time of the quote produced no reversal level. Watch both ends of the short-term range.",
+        "watchNext": "Also watch the daily reversal level at {{price}} points.",
+        "effect": {
+          "up": "A move back into the range invalidates this upward break.",
+          "down": "A move back into the range invalidates this downward break."
+        }
+      },
+      "side": { "long": "Long view", "short": "Short view" },
+      "headline": {
+        "long": {
+          "up": "Intraday momentum supports the long view",
+          "wait": "The long view is still unconfirmed",
+          "down": "Intraday momentum is down, against the long view"
+        },
+        "short": {
+          "up": "Intraday momentum is up, against the short view",
+          "wait": "The short view is still unconfirmed",
+          "down": "Intraday momentum supports the short view"
+        }
+      },
+      "momentum": {
+        "up": "At least two periods are up and none are down.",
+        "down": "At least two periods are down and none are up.",
+        "mixed": "The periods disagree. A clearer direction needs confirmation across periods.",
+        "weak": "Fewer than two periods agree. More price data is needed."
+      },
+      "locationTitle": "Where the market is now",
+      "quote": "TX {{session}} · Quote label {{time}}",
+      "range": "Prices sampled over the previous hour in this session ranged from {{low}} to {{high}}.",
+      "location": {
+        "above": "The quote is {{toHigh}} points above the range. Watch whether it holds there.",
+        "inside": "The quote is inside the range, {{toHigh}} points from the high and {{toLow}} points from the low.",
+        "below": "The quote is {{toLow}} points below the range. Watch whether it reclaims the low."
+      },
+      "noRange": "There are too few samples from this session to establish a range.",
+      "outlookTitle": "Where it could go next",
+      "replayOutlookTitle": "Three scenarios at the time of the quote",
+      "outlookHelp": "Watch whether price holds outside the range. A move back inside puts it back in the range scenario.",
+      "outlookUnavailable": "The upper and lower levels need at least two earlier minute quotes from this session.",
+      "scenario": {
+        "up": { "title": "Breaks higher", "detail": "A move above {{high}} that holds strengthens the short-term trend. {{effect}}" },
+        "inside": { "title": "Stays in range", "detail": "Between {{low}} and {{high}}, watch both boundaries for direction." },
+        "down": { "title": "Breaks lower", "detail": "A move below {{low}} that holds weakens the short-term trend. {{effect}}" }
+      },
+      "effect": {
+        "long": { "up": "That adds support for the long view.", "down": "That weakens the long view." },
+        "short": { "up": "That weakens the short view.", "down": "That adds support for the short view." }
+      },
+      "evidenceTitle": "What supports the reading",
+      "evidence": { "missing": "Insufficient data.", "up": "Up {{change}} points.", "down": "Down {{change}} points.", "flat": "Unchanged." },
+      "dailyBasis": "The daily change compares the last two completed day-session closes.",
+      "swingTitle": "Swing context · 3–5 trading days",
+      "replaySwingBasis": "The swing context uses the assessment available at the time of the cast.",
+      "basis": { "hour": "Swing levels use the last complete hourly close of {{price}}.", "session": "Swing levels use the last completed session close of {{price}}." },
+      "swingRange": "The existing swing watch range is {{low}} to {{high}}.",
+      "noSwingRange": "The current swing conditions produce no usable watch range.",
+      "swingLevels": {
+        "long": "A close at or below {{invalidation}} invalidates the long setup. The swing reference target is {{target}}.",
+        "short": "A close at or above {{invalidation}} invalidates the short setup. The swing reference target is {{target}}."
+      }
     }
   },
   "guayao": {

@@ -1360,9 +1360,7 @@ fn parse_history_response(
             if let (Some(open), Some(close), Some(high), Some(low), Some(volume), Some(time)) = row
             {
                 let (time, volume) = match volume_multiplier {
-                    Some(multiplier) => {
-                        (wtx_15m_trade_timestamp(time), (volume * multiplier).round())
-                    }
+                    Some(multiplier) => (wtx_trade_timestamp(time), (volume * multiplier).round()),
                     None => (time, volume),
                 };
                 history_data.push(HistoryPoint {
@@ -1423,7 +1421,7 @@ fn parse_history_response(
     })
 }
 
-fn wtx_15m_trade_timestamp(timestamp: i64) -> i64 {
+fn wtx_trade_timestamp(timestamp: i64) -> i64 {
     let Some(time) = chrono::DateTime::from_timestamp(timestamp, 0) else {
         return timestamp;
     };
@@ -1554,8 +1552,16 @@ pub(crate) async fn fetch_ticks_batched(
         .text()
         .await
         .map_err(|e| AppError::Unknown(e.to_string()))?;
+    parse_tick_response(&body, symbols, &provider_symbols)
+}
+
+fn parse_tick_response(
+    body: &str,
+    symbols: &[String],
+    provider_symbols: &[String],
+) -> Result<Vec<MarketTick>, AppError> {
     let v: serde_json::Value =
-        serde_json::from_str(&body).map_err(|e| AppError::Serialization(e.to_string()))?;
+        serde_json::from_str(body).map_err(|e| AppError::Serialization(e.to_string()))?;
 
     let mut results = Vec::new();
     let items = if v.is_array() {
@@ -1586,6 +1592,13 @@ pub(crate) async fn fetch_ticks_batched(
         // ID 匹配邏輯 (解碼後比較以確保 WTX&.TW 等符號匹配成功)
         let decoded_yahoo =
             decode(&yahoo_symbol).unwrap_or(std::borrow::Cow::Borrowed(&yahoo_symbol));
+        let trade_timestamp: fn(i64) -> i64 = if decoded_yahoo.eq_ignore_ascii_case("WTX&")
+            || decoded_yahoo.eq_ignore_ascii_case("WTX&.TW")
+        {
+            wtx_trade_timestamp
+        } else {
+            std::convert::identity
+        };
         let matched_id = symbols
             .iter()
             .zip(provider_symbols.iter())
@@ -1644,7 +1657,7 @@ pub(crate) async fn fetch_ticks_batched(
                 if let (Some(ts), Some(cl), Some(hi)) =
                     (ts_val.as_i64(), cl_val.as_f64(), hi_val.as_f64())
                 {
-                    timestamps.push(ts);
+                    timestamps.push(trade_timestamp(ts));
                     closes.push(cl);
                     highs.push(hi);
                 }
@@ -1681,7 +1694,7 @@ pub(crate) async fn fetch_ticks_batched(
             name,
             price,
             change_percent,
-            refreshed_ts,
+            refreshed_ts: trade_timestamp(refreshed_ts),
             closes,
             avg_prices,
             previous_close,
@@ -1851,6 +1864,39 @@ mod tests {
         let body = r#"{"chart":{"meta":{"symbol":"WMT&","dataGranularity":"15m","scale":3}}}"#;
         let error = super::parse_history_response(body, "WTX%26.TW", true).unwrap_err();
         assert!(error.to_string().contains("UNEXPECTED_WTX_15M_SERIES"));
+    }
+
+    #[test]
+    fn wtx_tick_restores_friday_night_timestamps() {
+        let timestamp = |date: &str| {
+            chrono::DateTime::parse_from_rfc3339(date)
+                .unwrap()
+                .timestamp()
+        };
+        let body = serde_json::json!([{"chart": {
+            "meta": {
+                "symbol": "WTX&",
+                "regularMarketTime": timestamp("2026-11-30T05:00:00+08:00"),
+                "regularMarketPrice": 39153,
+            },
+            "timestamp": [timestamp("2026-11-29T15:01:00+08:00"), timestamp("2026-11-30T05:00:00+08:00")],
+            "indicators": { "quote": [{ "close": [39222, 39153], "high": [39377, 39195] }] }
+        }}]);
+        let symbols = ["WTX%26.TW".to_string()];
+        let quotes = super::parse_tick_response(&body.to_string(), &symbols, &symbols).unwrap();
+        assert_eq!(quotes[0].id, symbols[0]);
+        assert_eq!(
+            quotes[0].timestamps,
+            [
+                timestamp("2026-11-27T15:01:00+08:00"),
+                timestamp("2026-11-28T05:00:00+08:00"),
+            ]
+        );
+        assert_eq!(
+            quotes[0].refreshed_ts,
+            timestamp("2026-11-28T05:00:00+08:00")
+        );
+        assert_eq!(quotes[0].closes, [39222.0, 39153.0]);
     }
 
     #[test]

@@ -38,6 +38,13 @@
   },
   "regime": {
     "swing": {
+      "waitDetail": {
+        "invalidated": "評估價 {{price}} 點已到或越過波段失效價 {{level}} 點，需要重新評估這個方向。",
+        "targetReached": "評估價 {{price}} 點已到或越過波段目標 {{level}} 點，原來估計的行情空間已用完。",
+        "outside": "評估價 {{price}} 點離波段觀察區 {{low}}～{{high}} 點還差 {{gap}} 點，回到區間後再檢查方向。",
+        "inside": "評估價 {{price}} 點已在波段觀察區 {{low}}～{{high}} 點，接著等上面的條件確認。",
+        "noRange": "目前算不出符合波段條件的觀察區，等下一次收盤再評估。"
+      },
       "sideLabel": "波段方向",
       "sides": {
         "long": "波段多",
@@ -355,6 +362,105 @@
         "漲太遠，開始變慢",
         "價格已離平均價很遠，成交量大，往上走的速度卻慢下來。"
       ]
+    }
+  },
+  "jiaobei": {
+    "title": "台指期擲杯",
+    "cast": "擲杯",
+    "period": { "m15": "15 分鐘", "m60": "60 分鐘", "day": "一日" },
+    "status": {
+      "waiting": "正在等可用的台指期報價。"
+    },
+    "observed": "取樣 {{at}} · 觀察至 {{until}}（台北時間）",
+    "replayReady": "可用最近一筆報價擲杯，報價時間 {{time}}（台北時間）。",
+    "replay": "最近行情回看 · {{time}} 的報價（台北時間）",
+    "report": {
+      "entry": "用當盤行情檢查你選的多空方向，查看接下來一小時的關鍵價位。",
+      "animationLabel": "兩枚筊杯翻落",
+      "casting": "擲杯中…",
+      "back": "返回大師二號",
+      "title": "大師二號擲杯報告",
+      "first": {
+        "entry": "用當盤行情看短線轉折，查看接下來一小時要留意的點位。",
+        "title": "大師一號擲杯報告",
+        "back": "返回大師一號",
+        "headline": {
+          "up": "短線偏向上行，留意能否延續",
+          "down": "短線偏向下行，留意能否延續",
+          "wait": "短線方向未明，先看區間兩端"
+        },
+        "reached": { "up": "報價已觸及轉多觀察價", "down": "報價已觸及轉空觀察價" },
+        "reversalTitle": "轉折觀察",
+        "level": {
+          "up": "{{date}} 日盤設定的轉多觀察價為 {{price}} 點。",
+          "down": "{{date}} 日盤設定的轉空觀察價為 {{price}} 點。"
+        },
+        "remaining": "擲杯時的報價離觀察價還差 {{points}} 點。",
+        "dailyGap": "最新日盤收盤 {{price}} 點，距觀察價 {{points}} 點。",
+        "dailyReached": "最新日盤收盤 {{price}} 點，已達觀察價。",
+        "reachedNote": "擲杯時的報價已達觀察價，接著看是否維持在門檻的同一側。",
+        "unaligned": "尚未確認報價基準與這個日線合約相符，暫不比較點數。",
+        "closeConfirms": "盤中觸價只是轉折跡象，日線轉折仍要等日盤收盤確認。",
+        "noLevel": "當時的日線資料沒有形成轉折觀察價，短線先留意區間上下緣。",
+        "watchNext": "同時留意日線轉折觀察價 {{price}} 點。",
+        "effect": {
+          "up": "回到區間內，這次向上突破就失效。",
+          "down": "回到區間內，這次向下跌破就失效。"
+        }
+      },
+      "side": { "long": "本次看多", "short": "本次看空" },
+      "headline": {
+        "long": {
+          "up": "盤中行情目前支持看多",
+          "wait": "盤中行情尚未確認看多",
+          "down": "行情偏下，和這次看多的方向相反"
+        },
+        "short": {
+          "up": "行情偏上，和這次看空的方向相反",
+          "wait": "盤中行情尚未確認看空",
+          "down": "盤中行情目前支持看空"
+        }
+      },
+      "momentum": {
+        "up": "至少兩個週期上漲，目前沒有週期下跌。",
+        "down": "至少兩個週期下跌，目前沒有週期上漲。",
+        "mixed": "不同週期有漲有跌，方向仍要等其他週期確認。",
+        "weak": "目前同方向的週期不足兩個，等更多行情確認。"
+      },
+      "locationTitle": "市場現在在哪",
+      "quote": "台指期{{session}} · 報價標記 {{time}}",
+      "range": "近一小時的當盤取樣區間為 {{low}}～{{high}} 點。",
+      "location": {
+        "above": "現價高於區間上緣 {{toHigh}} 點，留意能否守在上緣之上。",
+        "inside": "現價在區間內，離上緣 {{toHigh}} 點，離下緣 {{toLow}} 點。",
+        "below": "現價低於區間下緣 {{toLow}} 點，留意會不會收回下緣。"
+      },
+      "noRange": "同一盤的取樣還太少，暫時無法畫出區間。",
+      "outlookTitle": "接下來可能往哪走",
+      "replayOutlookTitle": "回看當時的三種情境",
+      "outlookHelp": "看價格能否留在突破的一側。價格回到區間內，就回到盤整情境。",
+      "outlookUnavailable": "等當盤累積至少兩筆較早的分鐘報價，才能列出上下觀察價位。",
+      "scenario": {
+        "up": { "title": "往上突破", "detail": "站上 {{high}} 點並維持在上方，短線走強。{{effect}}" },
+        "inside": { "title": "留在區間", "detail": "在 {{low}}～{{high}} 點之間來回，續看區間兩端，方向仍待確認。" },
+        "down": { "title": "往下跌破", "detail": "跌破 {{low}} 點並維持在下方，短線走弱。{{effect}}" }
+      },
+      "effect": {
+        "long": { "up": "這會給看多更多支持。", "down": "這會削弱看多的依據。" },
+        "short": { "up": "這會削弱看空的依據。", "down": "這會給看空更多支持。" }
+      },
+      "evidenceTitle": "為什麼這樣看",
+      "evidence": { "missing": "資料不足。", "up": "上漲 {{change}} 點。", "down": "下跌 {{change}} 點。", "flat": "與比較價持平。" },
+      "dailyBasis": "一日使用最近兩個已完成日盤的收盤價差。",
+      "swingTitle": "波段背景 · 3～5 個交易日",
+      "replaySwingBasis": "波段背景取自擲杯當下的最近評估。",
+      "basis": { "hour": "波段價位以最近完整小時線收盤 {{price}} 點評估。", "session": "波段價位以最近一個已收盤的盤別收盤價 {{price}} 點評估。" },
+      "swingRange": "原本的波段觀察區為 {{low}}～{{high}} 點。",
+      "noSwingRange": "目前沒有符合既有條件的波段觀察區。",
+      "swingLevels": {
+        "long": "收在 {{invalidation}} 點或以下，原波段看多條件失效。波段目標參考 {{target}} 點。",
+        "short": "收在 {{invalidation}} 點或以上，原波段看空條件失效。波段目標參考 {{target}} 點。"
+      }
     }
   },
   "guayao": {

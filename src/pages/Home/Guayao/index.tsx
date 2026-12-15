@@ -11,12 +11,16 @@ import { analysisTheme, primitiveTokens, semanticTokens } from "../../../theme";
 import { formatMarketTime } from "../../../utils/marketAnalysis";
 import { analyzeTx, forecastWindow, type Trigram } from "./analysis";
 import { assessHourlyObservation, hourlyScenarioPrices } from "./hourlyObservation";
+import { txDailyBarsAt } from "./jiaobei";
+import { JiaobeiPanel, JiaobeiQuoteSubscription } from "./JiaobeiPanel";
+import { JiaobeiReport, type MasterOneCast } from "./JiaobeiReport";
 import { MarketPhaseReading, ReversalLabel, reversalColors } from "./MarketVisuals";
 import MasterTwo from "./MasterTwo";
 import type { SwingSide } from "./regime";
 import { ScenarioCards } from "./ScenarioCards";
 import artwork from "./trigram-landscapes.webp";
 import useTxDaily from "./txDaily";
+import { txMonthlyExpiryAt } from "./txHourly";
 import undecidedArtwork from "./undecided-trigram.webp";
 import { useTxQuarters } from "./useTxQuarters";
 
@@ -52,8 +56,10 @@ export default function Guayao() {
   const { t } = useTranslation();
   const [second, setSecond] = useState(false);
   const [swingSide, setSwingSide] = useState<SwingSide>("long");
+  const daily = useTxDaily();
   return (
     <ThemeProvider theme={analysisTheme}>
+      <JiaobeiQuoteSubscription />
       <Box sx={{ height: "100%", overflowY: "auto", bgcolor: "#11191b", color: analysis.text, colorScheme: "dark" }}>
         <Container maxWidth="lg" disableGutters sx={{ px: { xs: 3, sm: 6, lg: 8 }, pt: { xs: 4, md: 6 }, pb: 8 }}>
           <Stack role="group" aria-label={t("regime.select")} direction="row" spacing={0.75}
@@ -68,18 +74,18 @@ export default function Guayao() {
             ))}
           </Stack>
           {second ? (
-            <MasterTwo side={swingSide} onSideChange={setSwingSide}
+            <MasterTwo daily={daily.bars ?? []} side={swingSide} onSideChange={setSwingSide}
               artwork={(trigram, name) => <TrigramArtwork trigram={trigram} name={name} />} />
-          ) : <MasterOne />}
+          ) : <MasterOne daily={daily} />}
         </Container>
       </Box>
     </ThemeProvider>
   );
 }
 
-function MasterOne() {
+function MasterOne({ daily: { bars, state, retry } }: { daily: ReturnType<typeof useTxDaily> }) {
   const { t, i18n } = useTranslation();
-  const { bars, state, retry } = useTxDaily();
+  const [cast, setCast] = useState<MasterOneCast>();
   const reading = useMemo(() => analyzeTx(bars ?? []), [bars]);
   const { latest, today, hexagram, priorAlerts, phase, confirmedReversal: confirmed, observation, observationDays } = reading;
   const quarters = useTxQuarters(Boolean(observation));
@@ -89,6 +95,8 @@ function MasterOne() {
     ? quarters.error ? "error" : quarters.isLoading ? "loading" : "pending" : "noThreshold");
   const hasHourlyClose = hourly?.status === "near" || hourly?.status === "crossed" || hourly?.status === "far";
   const scenarioPrices = latest && observation ? hourlyScenarioPrices(latest, observation) : undefined;
+  const dayClose = latest && latest.contract === observation?.contract ? latest.c - latest.adjustment : undefined;
+  const dayGap = dayClose !== undefined && scenarioPrices ? scenarioPrices.sign * (scenarioPrices.crosses - dayClose) : undefined;
   const active = today?.alert ? today : undefined;
   const observationColor = observation ? reversalColors[observation.direction] : analysis.text;
   const earlierAlerts = priorAlerts.filter(alert => alert.date !== confirmed?.date && alert.date !== observation?.date);
@@ -105,6 +113,8 @@ function MasterOne() {
   ].filter(Boolean).join(t("guayao.polaritySeparator"));
   const label = t("guayao.forecast", { days: observationDays });
   const showReading = state.phase === "ready" || state.phase === "empty";
+
+  if (cast) return <JiaobeiReport cast={cast} onBack={() => setCast(undefined)} />;
 
   return (
     <>
@@ -125,6 +135,24 @@ function MasterOne() {
               </Button>
             )}
           </Stack>
+
+          <Box sx={{ mb: 4 }}>
+            <JiaobeiPanel daily={bars ?? []} master="one" onCast={snapshot => {
+              const asOf = Math.min(snapshot.at, snapshot.quotedAt);
+              const { latest: basedOn, observation: level } = analyzeTx(txDailyBarsAt(bars ?? [], asOf));
+              if (!basedOn || !level) {
+                setCast({ master: "one", snapshot });
+                return;
+              }
+              const direction = level.direction === "down" ? "up" : "down";
+              const comparison = quarters.data && !quarters.error && asOf < txMonthlyExpiryAt(level.contract)
+                ? assessHourlyObservation(basedOn, level, quarters.data, asOf) : undefined;
+              const remaining = comparison && "close" in comparison
+                ? Math.max(0, direction === "up" ? level.price - snapshot.price : snapshot.price - level.price)
+                : undefined;
+              setCast({ master: "one", snapshot, reversal: { direction, price: level.price, date: level.date, remaining } });
+            }} />
+          </Box>
 
           {(state.phase !== "ready" || state.error || state.isRefreshing || state.freshness === "stale") && (
             <Box sx={{ ...panel, mb: 4, py: 2 }}><MarketDataStatus state={state} retry={retry} /></Box>
@@ -174,6 +202,13 @@ function MasterOne() {
                       <Typography variant="body2" sx={{ mt: 1.25, lineHeight: 1.65 }}>
                         {t(`guayao.observation.condition.${observation.direction}`, { days: observationDays })}
                       </Typography>
+                      {dayClose !== undefined && dayGap !== undefined && (
+                        <Typography variant="body2" color={analysis.textMuted} sx={{ mt: 0.75 }}>
+                          {t(dayGap > 0 ? "jiaobei.report.first.dailyGap" : "jiaobei.report.first.dailyReached", {
+                            price: number.format(dayClose), points: number.format(dayGap),
+                          })}
+                        </Typography>
+                      )}
                     </Box>
                   )}
                 </Box>

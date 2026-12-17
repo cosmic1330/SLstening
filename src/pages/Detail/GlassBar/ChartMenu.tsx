@@ -1,5 +1,6 @@
 import { semanticTokens } from "../../../theme";
-import { ExpandMore, ShowChart } from "@mui/icons-material";
+import ExpandMore from "@mui/icons-material/ExpandMore";
+import ShowChart from "@mui/icons-material/ShowChart";
 import { Button, Menu, MenuItem, Typography } from "@mui/material";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";

@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 
 // lazy load components
 const MaKbar = lazy(() => import("../Ma/MaKbar"));
+const GapRetracementChart = lazy(() => import("../GapRetracement/GapRetracementChart"));
 const Obv = lazy(() => import("../Obv/Obv"));
 const IchimokuCloud = lazy(() => import("../IchimokuCloud/IchimokuCloud"));
 const MR = lazy(() => import("../Mr/MR"));
@@ -83,6 +84,27 @@ export const CHART_CONFIG: ChartDefinition[] = [
     timezoneAdvice:
       "MA 策略在日線 (D1) 最能體現「趨勢的力量」。在週線 (W1)，MA 20 (月線) 具有極強的防禦屬性。若在 1 小時 (H1) 看到跳空缺口，應先檢查 D1 是否處於關鍵支撐位，避免在長線壓力區追多短線缺口。",
     component: (props) => <MaKbar {...props} />,
+  },
+  {
+    id: "gap_rebound",
+    label: "缺口反彈",
+    title: "缺口反彈",
+    horizon: "short",
+    docContent: `左右拖曳 K 線，右端日期就是驗證時間。用左右按鈕逐根查看。回看只計入當時已出現的 K 棒。
+
+紅色區帶是向上跳空缺口。圖表自動優先顯示最近回踩且未跌破的缺口。
+
+綠色區帶標出最近的上方未補缺口。碰到壓力後，以碰到的高點減去「高點與起漲低點的差 × 比例」，算出五條回落參考價。高點當根用收盤價確認，後續用每根最低價判斷到達。價格到達缺口上緣時，這一輪回落失效。兩個方向都有價位時，可以切換查看。
+
+拖曳藍點到回踩低點之前的 K 棒，會吸附到該根最高價並重算五條線。高點移出畫面時，點「顯示高點」即可把它帶回圖中。點「恢復自動高點」可還原這次回踩的調整。
+
+反彈價位 ＝ 回踩低點 ＋（下跌前高點 − 回踩低點）× 比例。斜虛線連接同一段跌勢的高低點。第一次回踩時，從缺口形成那根 K 棒起，取回踩前的最高價。後續回踩只從上次離開缺口後開始找高點。中途的小反彈不會改變起點。
+
+三關固定為 0.382、0.5、0.618，兩條虛線是 0.191 和 0.809。最低點當根用收盤價確認，之後用每根最高價判斷。圓點標示首次到達，回落後仍保留。
+
+連續回踩創新低時更新低點。整根 K 棒離開紅區後再次回踩，開始新一輪。回看到跌破缺口的那根 K 棒時，圖上保留跌破前的關卡紀錄並標示失效。`,
+    timezoneAdvice: "左右拖曳 K 線回看歷史。紅色區帶是缺口，三條彩色實線標出主要反彈價位。",
+    component: (props) => <GapRetracementChart key={props.perd} />,
   },
   {
     id: "ema",

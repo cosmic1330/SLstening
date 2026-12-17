@@ -32,6 +32,7 @@ import { DealsContext } from "../../../context/DealsContext";
 import { useGapDetection } from "../../../hooks/useGapDetection";
 import useIndicatorSettings from "../../../hooks/useIndicatorSettings";
 import type { UrlTaPerdOptions } from "../../../types";
+import { DETAIL_MIN_GAP_PERCENT } from "../../../utils/detectGaps";
 import { calculateIndicators } from "../../../utils/indicatorUtils";
 import { formatMarketTime } from "../../../utils/marketAnalysis";
 import { isDetailIntradayPeriod } from "../detailPeriods";
@@ -161,7 +162,7 @@ export default function MaKbar({
   // Gap Detection
   const { gapsWithFillStatus, unfilledGaps } = useGapDetection(
     slicedChartData,
-    0.7,
+    DETAIL_MIN_GAP_PERCENT,
   );
 
   // Signal Calculation (Historical)

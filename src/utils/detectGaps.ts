@@ -1,5 +1,7 @@
 import { TaType } from "../types";
 
+export const DETAIL_MIN_GAP_PERCENT = 0.7;
+
 /**
  * 跳空缺口類型
  */

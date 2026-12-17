@@ -16,6 +16,7 @@ describe("CHART_CONFIG", () => {
       "bollean",
       "Donchian",
       "ma",
+      "gap_rebound",
       "ema",
       "atr",
       "obv",

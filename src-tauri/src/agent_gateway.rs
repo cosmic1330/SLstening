@@ -1,6 +1,6 @@
 use crate::account::{
-    validate_indicator_settings, validate_snapshot, AccountManager, AccountSnapshot,
-    AccountStateResult, CategoryRecord, IndicatorSettings, StockRecord,
+    default_indicator_settings, validate_indicator_settings, validate_snapshot, AccountManager,
+    AccountSnapshot, AccountStateResult, CategoryRecord, IndicatorSettings, StockRecord,
 };
 use crate::agent_guayao::get_guayao;
 use crate::agent_presence::{AgentClientActivity, AgentPresence, AgentTask};
@@ -2263,12 +2263,15 @@ fn calculate_indicators_for_period(
     settings: &IndicatorSettings,
     period: &str,
 ) -> Value {
-    if period != "60m" {
+    if !matches!(period, "1m" | "5m" | "15m" | "30m" | "60m") {
         return calculate_indicators(history, settings);
     }
-    let mut hourly_settings = settings.clone();
-    hourly_settings.atr_mult = settings.atr_mult_hourly;
-    calculate_indicators(history, &hourly_settings)
+    let mut intraday_settings = settings.clone();
+    intraday_settings.atr_len = settings.atr_len_intraday;
+    if period == "60m" {
+        intraday_settings.atr_mult = settings.atr_mult_hourly;
+    }
+    calculate_indicators(history, &intraday_settings)
 }
 
 fn calculate_indicators(history: &[HistoryPoint], settings: &IndicatorSettings) -> Value {
@@ -2843,30 +2846,6 @@ fn string_arg<'a>(args: &'a Value, key: &str) -> Result<&'a str, (i64, String)> 
         .ok_or((-32602, format!("{key} is required")))
 }
 
-fn default_indicator_settings() -> IndicatorSettings {
-    IndicatorSettings {
-        ma5: 5.0,
-        ma10: 10.0,
-        ma20: 30.0,
-        ma60: 60.0,
-        boll: 30.0,
-        kd: 9.0,
-        mfi: 14.0,
-        rsi: 14.0,
-        ma120: 120.0,
-        ma240: 240.0,
-        ema_short: 5.0,
-        ema_long: 10.0,
-        cmf: 21.0,
-        cmf_ema: 5.0,
-        atr_len: 10.0,
-        atr_mult_hourly: 1.4,
-        atr_mult: 2.5,
-        donchian: 20.0,
-        cci: 26.0,
-    }
-}
-
 fn enter_request(rate: &Arc<Mutex<RateLimit>>) -> bool {
     let Ok(mut value) = rate.lock() else {
         return false;
@@ -3167,7 +3146,7 @@ mod tests {
                 HistoryPoint {
                     t: index,
                     o: close - 1.0,
-                    h: close + 2.0,
+                    h: close + if index == 79 { 11.0 } else { 2.0 },
                     l: close - 2.0,
                     c: close,
                     v: 1_000.0 + index as f64,
@@ -3190,6 +3169,7 @@ mod tests {
             cmf: 21.0,
             cmf_ema: 5.0,
             atr_len: 10.0,
+            atr_len_intraday: 18.0,
             atr_mult_hourly: 2.5,
             atr_mult: 3.0,
             donchian: 20.0,
@@ -3218,6 +3198,11 @@ mod tests {
 
         let hourly = calculate_indicators_for_period(&history, &settings, "60m");
         let daily = calculate_indicators_for_period(&history, &settings, "d");
+        let weekly = calculate_indicators_for_period(&history, &settings, "w");
+        let quarters = calculate_indicators_for_period(&history, &settings, "15m");
+        assert_ne!(hourly["atr"], daily["atr"]);
+        assert_eq!(hourly["atr"], quarters["atr"]);
+        assert_eq!(weekly, daily);
         assert_ne!(hourly["supertrend"], daily["supertrend"]);
         assert_eq!(daily["supertrend"], result["supertrend"]);
     }

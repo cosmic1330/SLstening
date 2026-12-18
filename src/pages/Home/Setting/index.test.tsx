@@ -238,11 +238,19 @@ describe("Settings page", () => {
     openDisclosure(/Technical indicator settings/);
 
     const ma5 = screen.getByRole("spinbutton", { name: "Short MA (5)" }) as HTMLInputElement;
+    const intradayAtr = screen.getByRole("spinbutton", { name: "ATR length (intraday)" }) as HTMLInputElement;
+    const longAtr = screen.getByRole("spinbutton", { name: "ATR length (daily / weekly)" }) as HTMLInputElement;
+    expect(intradayAtr.value).toBe("18");
+    expect(longAtr.value).toBe("10");
+    fireEvent.change(intradayAtr, { target: { value: "21" } });
+    expect(intradayAtr.value).toBe("21");
+    expect(longAtr.value).toBe("10");
     fireEvent.change(ma5, { target: { value: "17" } });
     expect(localStorage.getItem("slitenting-indicator-settings")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Restore defaults" }));
     expect(ma5.value).toBe("5");
+    expect(intradayAtr.value).toBe("18");
     expect(localStorage.getItem("slitenting-indicator-settings")).toBeNull();
   });
 

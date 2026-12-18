@@ -89,6 +89,8 @@ export default function IndicatorSettingsSection() {
     "cmf",
     "cmfEma",
     "cci",
+    "atrLenIntraday",
+    "atrLen",
     "atrMultHourly",
     "atrMult",
   ] as const;

@@ -1,4 +1,6 @@
-use crate::account::{validate_indicator_settings, AccountManager, IndicatorSettings};
+use crate::account::{
+    default_indicator_settings, validate_indicator_settings, AccountManager, IndicatorSettings,
+};
 use serde_json::{Map, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -158,30 +160,6 @@ pub(crate) fn apply_indicator_patch(
         serde_json::from_value(value).map_err(|_| "INVALID_INDICATOR_SETTINGS".to_string())?;
     validate_indicator_settings(&updated)?;
     Ok(updated)
-}
-
-fn default_indicator_settings() -> IndicatorSettings {
-    IndicatorSettings {
-        ma5: 5.0,
-        ma10: 10.0,
-        ma20: 30.0,
-        ma60: 60.0,
-        boll: 30.0,
-        kd: 9.0,
-        mfi: 14.0,
-        rsi: 14.0,
-        ma120: 120.0,
-        ma240: 240.0,
-        ema_short: 5.0,
-        ema_long: 10.0,
-        cmf: 21.0,
-        cmf_ema: 5.0,
-        atr_len: 10.0,
-        atr_mult_hourly: 1.4,
-        atr_mult: 2.5,
-        donchian: 20.0,
-        cci: 26.0,
-    }
 }
 
 #[cfg(test)]

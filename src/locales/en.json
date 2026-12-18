@@ -773,6 +773,8 @@
       "cmf": "CMF (21)",
       "cmfEma": "CMF EMA (5)",
       "cci": "CCI (26)",
+      "atrLenIntraday": "ATR length (intraday)",
+      "atrLen": "ATR length (daily / weekly)",
       "atrMultHourly": "ATR multiplier (hourly)",
       "atrMult": "ATR multiplier (daily / weekly)"
     },

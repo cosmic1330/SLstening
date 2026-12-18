@@ -28,10 +28,12 @@ describe("current account snapshot", () => {
     expect(snapshot.recentCategoryIds).toEqual([]);
   });
 
-  it("adds the hourly ATR multiplier to settings saved by older versions", () => {
+  it("fills in missing intraday ATR settings and retains the saved daily and weekly length", () => {
     const legacySettings: Partial<ReturnType<typeof emptyAccountSnapshot>["indicatorSettings"]> = {
       ...emptyAccountSnapshot().indicatorSettings,
+      atrLen: 24,
     };
+    delete legacySettings.atrLenIntraday;
     delete legacySettings.atrMultHourly;
 
     const snapshot = normalizeAccountSnapshot({
@@ -39,5 +41,7 @@ describe("current account snapshot", () => {
     });
 
     expect(snapshot.indicatorSettings.atrMultHourly).toBe(1.4);
+    expect(snapshot.indicatorSettings.atrLenIntraday).toBe(18);
+    expect(snapshot.indicatorSettings.atrLen).toBe(24);
   });
 });

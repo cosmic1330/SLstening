@@ -38,7 +38,7 @@ import { emptyAccountSnapshot } from "../../account/snapshot";
 const settings = {
   ma5: 5, ma10: 10, ma20: 30, ma60: 60, boll: 30, kd: 9, mfi: 14, rsi: 14,
   ma120: 120, ma240: 240, emaShort: 5, emaLong: 10, cmf: 21, cmfEma: 5,
-  atrLen: 10, atrMultHourly: 2.5, atrMult: 3, donchian: 20, cci: 26,
+  atrLen: 10, atrLenIntraday: 18, atrMultHourly: 2.5, atrMult: 3, donchian: 20, cci: 26,
 };
 const snapshot = (id: string): AccountSnapshot => ({
   stocks: [{ id, name: `Stock ${id}`, group: "TW", type: "stock" }],

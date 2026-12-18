@@ -16,6 +16,10 @@ pub const MAX_STOCKS: usize = 300;
 pub const MAX_CATEGORIES: usize = 100;
 pub const CLIENT_TYPE: &str = "Desktop";
 
+fn default_atr_len_intraday() -> f64 {
+    18.0
+}
+
 fn default_atr_mult_hourly() -> f64 {
     1.4
 }
@@ -46,6 +50,8 @@ pub struct IndicatorSettings {
     pub cmf: f64,
     pub cmf_ema: f64,
     pub atr_len: f64,
+    #[serde(default = "default_atr_len_intraday")]
+    pub atr_len_intraday: f64,
     #[serde(default = "default_atr_mult_hourly")]
     pub atr_mult_hourly: f64,
     pub atr_mult: f64,
@@ -667,7 +673,8 @@ pub fn default_indicator_settings() -> IndicatorSettings {
         cmf: 21.0,
         cmf_ema: 5.0,
         atr_len: 10.0,
-        atr_mult_hourly: 1.4,
+        atr_len_intraday: default_atr_len_intraday(),
+        atr_mult_hourly: default_atr_mult_hourly(),
         atr_mult: 2.5,
         donchian: 20.0,
         cci: 26.0,
@@ -773,6 +780,7 @@ pub fn validate_indicator_settings(settings: &IndicatorSettings) -> Result<(), S
         settings.cmf,
         settings.cmf_ema,
         settings.atr_len,
+        settings.atr_len_intraday,
         settings.atr_mult_hourly,
         settings.atr_mult,
         settings.donchian,
@@ -809,13 +817,15 @@ mod tests {
     }
 
     #[test]
-    fn legacy_indicator_settings_receive_the_hourly_atr_default() {
+    fn legacy_indicator_settings_receive_the_intraday_atr_defaults() {
         let mut value = serde_json::to_value(default_indicator_settings()).expect("settings");
-        value
-            .as_object_mut()
-            .expect("settings object")
-            .remove("atrMultHourly");
+        let object = value.as_object_mut().expect("settings object");
+        object.insert("atrLen".into(), json!(24));
+        object.remove("atrLenIntraday");
+        object.remove("atrMultHourly");
         let settings: IndicatorSettings = serde_json::from_value(value).expect("legacy settings");
+        assert_eq!(settings.atr_len, 24.0);
+        assert_eq!(settings.atr_len_intraday, 18.0);
         assert_eq!(settings.atr_mult_hourly, 1.4);
     }
 

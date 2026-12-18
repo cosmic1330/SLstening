@@ -8,6 +8,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Bar,
   CartesianGrid,
@@ -23,12 +24,14 @@ import {
   YAxis,
 } from "recharts";
 import BaseCandlestickRectangle from "../../../components/RechartCustoms/BaseCandlestickRectangle";
+import { DEFAULT_INDICATOR_SETTINGS } from "../../../account/snapshot";
 import { DealsContext } from "../../../context/DealsContext";
 import useIndicatorSettings from "../../../hooks/useIndicatorSettings";
 import { UrlTaPerdOptions } from "../../../types";
 import { calculateIndicators } from "../../../utils/indicatorUtils";
 import ChartTooltip from "../Tooltip/ChartTooltip";
 import useToolbarSettings from "../GlassBar/useToolbarSettings";
+import { isDetailIntradayPeriod } from "../detailPeriods";
 import { detailIndicatorScope, indicatorFocusDot, indicatorFocusStrokeWidth } from "../indicatorFocus";
 import IndicatorFocusLabel from "../IndicatorFocusLabel";
 
@@ -95,7 +98,11 @@ export default function ATR({
   rightOffset: number;
   setRightOffset: React.Dispatch<React.SetStateAction<number>>;
 }) {
+  const { t } = useTranslation();
   const { settings, updateSetting, resetSettings } = useIndicatorSettings();
+  const atrLengthKey = isDetailIntradayPeriod(perd) ? "atrLenIntraday" : "atrLen";
+  const atrLength = settings[atrLengthKey];
+  const atrLengthLabel = t(`settings.indicator.${atrLengthKey}`);
   const deals = useContext(DealsContext);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 
@@ -172,6 +179,7 @@ export default function ATR({
     if (!deals || deals.length === 0) return [];
     const basePoints = calculateIndicators(deals, {
       ...settings,
+      atrLen: atrLength,
       atrMult:
         perd === UrlTaPerdOptions.Hour
           ? settings.atrMultHourly
@@ -217,7 +225,7 @@ export default function ATR({
         negativeOsc,
       };
     });
-  }, [deals, settings, perd]);
+  }, [deals, settings, perd, atrLength]);
 
   const chartData = useMemo(() => {
     return allPoints.slice(
@@ -228,7 +236,8 @@ export default function ATR({
   const latestVisibleBar = chartData[chartData.length - 1];
   const focusSupertrend =
     detailIndicatorScope(symbol, perd, latestVisibleBar?.t) === "hourlyNight" &&
-    settings.atrLen === 10 && settings.atrMultHourly === 1.4 &&
+    atrLength === DEFAULT_INDICATOR_SETTINGS.atrLenIntraday &&
+    settings.atrMultHourly === DEFAULT_INDICATOR_SETTINGS.atrMultHourly &&
     latestVisibleBar?.supertrend != null;
 
   const yDomain = useMemo(() => {
@@ -290,14 +299,15 @@ export default function ATR({
           </Typography>
           <Box sx={{ mt: 2 }}>
             <Typography variant="caption" color="text.secondary">
-              ATR 長度: {settings.atrLen} 根
+              {atrLengthLabel} · {atrLength}
             </Typography>
             <Slider
-              value={settings.atrLen}
+              aria-label={atrLengthLabel}
+              value={atrLength}
               min={5}
               max={100}
               step={1}
-              onChange={(_, v) => updateSetting("atrLen", v as number)}
+              onChange={(_, v) => updateSetting(atrLengthKey, v as number)}
               size="small"
             />
           </Box>

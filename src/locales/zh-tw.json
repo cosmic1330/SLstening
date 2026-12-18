@@ -773,6 +773,8 @@
       "cmf": "CMF（21）",
       "cmfEma": "CMF EMA（5）",
       "cci": "CCI（26）",
+      "atrLenIntraday": "ATR 長度（短線）",
+      "atrLen": "ATR 長度（日／週線）",
       "atrMultHourly": "ATR 倍數（小時線）",
       "atrMult": "ATR 倍數（日／週線）"
     },

@@ -6,10 +6,9 @@ import i18n from "../../../i18n";
 import useMarketDataStore from "../../../store/MarketData.store";
 import { FutureIds } from "../../../types";
 import Guayao from ".";
-import type { useRegimeData } from "./regimeData";
-import type { TxDailyBar, TxSessionBar } from "./txDaily";
+import type { TxDailyBar } from "./txDaily";
 
-const mock = vi.hoisted(() => ({ history: vi.fn(), quarters: vi.fn(), regime: vi.fn<typeof useRegimeData>() }));
+const mock = vi.hoisted(() => ({ history: vi.fn(), quarters: vi.fn() }));
 vi.mock("@tauri-apps/api/core", async importOriginal => ({
   ...await importOriginal<typeof import("@tauri-apps/api/core")>(),
   // JSDOM has no native market subscription. The tests feed the real quote store.
@@ -17,12 +16,9 @@ vi.mock("@tauri-apps/api/core", async importOriginal => ({
 }));
 vi.mock("./txDaily", async importOriginal => ({ ...await importOriginal<typeof import("./txDaily")>(), default: mock.history }));
 vi.mock("./useTxQuarters", () => ({ useTxQuarters: mock.quarters }));
-vi.mock("./regimeData", () => ({ useRegimeData: mock.regime }));
 
 beforeEach(async () => {
   mock.quarters.mockReturnValue({ data: [], mutate: vi.fn() });
-  mock.regime.mockReturnValue({ sessions: undefined, comparisons: [], quarters: [], loading: false,
-    refreshing: false, error: false, refresh: vi.fn() });
   await i18n.changeLanguage("zh-tw");
 });
 
@@ -91,39 +87,6 @@ it("shows the official reversal threshold without comparing an unaligned intrada
   expect(reversal.queryByText(/已達|還差/)).toBeNull();
 });
 
-it("animates the second master's cast and opens a report with the captured side and market levels", async () => {
-  const now = Date.parse("2026-12-11T10:00:00+08:00");
-  vi.spyOn(Date, "now").mockReturnValue(now);
-  mock.history.mockReturnValue({ bars, state: ready, retry: vi.fn() });
-  const tick = {
-    id: FutureIds.WTX, ts: now / 1000, price: 2005, previousClose: 1990, changePercent: 0,
-    timestamps: [now / 1000 - 3600, now / 1000 - 900], avgPrices: [1999, 2000], closes: [1999, 2000],
-  };
-  useMarketDataStore.getState().updateTick(tick);
-  render(<Guayao />);
-  fireEvent.click(screen.getByRole("button", { name: "大師二號" }));
-  fireEvent.click(screen.getByRole("button", { name: "波段空" }));
-  fireEvent.click(screen.getByRole("button", { name: "擲杯" }));
-  expect(screen.queryByRole("heading", { name: "大師二號擲杯報告" })).toBeNull();
-  expect(screen.getByRole("img", { name: "兩枚筊杯翻落" })).toBeTruthy();
-  act(() => useMarketDataStore.getState().updateTick({ ...tick, price: 1998 }));
-
-  expect(await screen.findByRole("heading", { name: "大師二號擲杯報告" }, { timeout: 3500 })).toBeTruthy();
-  expect(screen.getByText("行情偏上，和這次看空的方向相反")).toBeTruthy();
-  const location = within(screen.getByRole("region", { name: "市場現在在哪" }));
-  expect(location.getByText("2,005 點")).toBeTruthy();
-  expect(location.getByText(/高於區間上緣 5 點/)).toBeTruthy();
-  const scenarios = within(screen.getByRole("region", { name: "接下來可能往哪走" }));
-  expect(scenarios.getByText("往上突破")).toBeTruthy();
-  expect(scenarios.getByText("留在區間")).toBeTruthy();
-  expect(scenarios.getByText("往下跌破")).toBeTruthy();
-  expect(screen.getByRole("region", { name: "波段背景 · 3～5 個交易日" })).toBeTruthy();
-
-  fireEvent.click(screen.getByRole("button", { name: "返回大師二號" }));
-  expect(screen.getByRole("button", { name: "波段空", pressed: true })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "擲杯" })).toBeTruthy();
-});
-
 it("opens the report directly for reduced motion and explains missing price history", () => {
   vi.stubGlobal("matchMedia", vi.fn((media: string) => ({
     matches: media === "(prefers-reduced-motion: reduce)", media,
@@ -137,14 +100,13 @@ it("opens the report directly for reduced motion and explains missing price hist
     timestamps: [now / 1000], avgPrices: [2005], closes: [2005],
   });
   render(<Guayao />);
-  fireEvent.click(screen.getByRole("button", { name: "大師二號" }));
   fireEvent.click(screen.getByRole("button", { name: "擲杯" }));
   expect(screen.queryByRole("img", { name: "兩枚筊杯翻落" })).toBeNull();
-  expect(screen.getByRole("heading", { name: "大師二號擲杯報告" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "大師一號擲杯報告" })).toBeTruthy();
   expect(screen.getByText("同一盤的取樣還太少，暫時無法畫出區間。")).toBeTruthy();
 });
 
-it("loads quotes on a closed market and allows both masters to cast a dated replay", async () => {
+it("loads quotes on a closed market and opens a dated replay", async () => {
   const now = Date.parse("2026-12-12T15:00:00+08:00");
   const quoteAt = Date.parse("2026-12-12T05:00:00+08:00");
   vi.spyOn(Date, "now").mockReturnValue(now);
@@ -166,91 +128,7 @@ it("loads quotes on a closed market and allows both masters to cast a dated repl
   expect(screen.getByRole("heading", { name: "大師一號擲杯報告" })).toBeTruthy();
   expect(within(screen.getByRole("region", { name: "市場現在在哪" })).getByText("2,005 點")).toBeTruthy();
   expect(screen.getByText(/最近行情回看.*2026\/12\/12/)).toBeTruthy();
-
-  fireEvent.click(screen.getByRole("button", { name: "大師二號" }));
-  fireEvent.click(screen.getByRole("button", { name: "擲杯" }));
-  expect(screen.getByRole("heading", { name: "大師二號擲杯報告" })).toBeTruthy();
-  expect(screen.getByText(/最近行情回看.*2026\/12\/12/)).toBeTruthy();
   expect(screen.getByRole("heading", { name: "回看當時的三種情境" })).toBeTruthy();
-});
-
-it("opens the second master's report and returns to the first master's reading", () => {
-  mock.history.mockReturnValue({ bars, state: ready, retry: vi.fn() });
-  render(<Guayao />);
-
-  fireEvent.click(screen.getByRole("button", { name: "大師二號" }));
-  expect(screen.getByRole("heading", { level: 1, name: "台指期波段進場評估" })).toBeTruthy();
-  expect(screen.getByText("用週線、日線和小時線評估未來 3～5 個交易日的做多時機，並試算進場區間、失效價與目標價。")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "接下來 3～5 個交易日，值得進場嗎？" })).toBeTruthy();
-  expect(screen.queryByRole("region", { name: "目前卦象" })).toBeNull();
-
-  fireEvent.click(screen.getByRole("button", { name: "大師一號" }));
-  expect(screen.getByRole("region", { name: "目前卦象" })).toBeTruthy();
-});
-
-it("switches between the original long report and the short report for the same market data", () => {
-  const cutoff = Date.parse("2026-10-23T13:45:00+08:00");
-  vi.spyOn(Date, "now").mockReturnValue(cutoff);
-  const day: TxSessionBar[] = Array.from({ length: 85 }, (_, index) => {
-    const c = 2000 - 2 * index;
-    const closedAt = cutoff + (index - 84) * 86_400_000;
-    return {
-      t: Number(new Date(closedAt).toISOString().slice(0, 10).replace(/-/g, "")),
-      closedAt, session: "day", contract: "202611", o: c, c, adjustment: 0,
-      h: index < 65 ? c + 10 : index >= 82 ? 1838 : c + 4,
-      l: index < 65 ? c - 10 : index === 80 ? 1810 : c - 4,
-      volume: index === 84 ? 150 : 100,
-    };
-  });
-  const quarters = Array.from({ length: 8 }, (_, index) => {
-    const c = 1839 - index;
-    return { t: cutoff / 1000 - (7 - index) * 900, o: c, h: c + 1, l: c - 1, c, v: 100 };
-  });
-  mock.history.mockReturnValue({ bars, state: ready, retry: vi.fn() });
-  const regime = {
-    sessions: { day, night: [] }, quarters, loading: false, refreshing: false, error: false, refresh: vi.fn(),
-    comparisons: [{ market: "tsmc" as const, bars: day.map(bar => ({ ...bar, v: bar.volume })) }],
-  };
-  mock.regime.mockReturnValue(regime);
-  const view = render(<Guayao />);
-  fireEvent.click(screen.getByRole("button", { name: "大師二號" }));
-
-  const choices = within(screen.getByRole("group", { name: "波段方向" }));
-  const decision = within(screen.getByRole("region", { name: "接下來 3～5 個交易日，值得進場嗎？" }));
-  const long = choices.getByRole("button", { name: "波段多", pressed: true });
-  expect(decision.getByText("等待")).toBeTruthy();
-  expect(screen.getByText("往上先看到哪裡")).toBeTruthy();
-
-  fireEvent.click(choices.getByRole("button", { name: "波段空", pressed: false }));
-  expect(choices.getByRole("button", { name: "波段空", pressed: true })).toBeTruthy();
-  expect(decision.getByText("持有")).toBeTruthy();
-  expect(decision.queryByText("空手")).toBeNull();
-  expect(screen.getByText("1,830–1,836")).toBeTruthy();
-  expect(screen.getByText("1,839")).toBeTruthy();
-  expect(screen.getByText("1,810")).toBeTruthy();
-  expect(screen.getByText("賣出放空區間")).toBeTruthy();
-  expect(screen.getByText("買入回補目標")).toBeTruthy();
-  expect(screen.getByText("買入回補停損")).toBeTruthy();
-  expect(screen.getByText(/小時線走低、其他市場跟跌/)).toBeTruthy();
-  expect(screen.getByText(/以最新完整小時線收盤 1,832 點計算/)).toBeTruthy();
-
-  const evening = cutoff + 195 * 60_000;
-  vi.mocked(Date.now).mockReturnValue(evening);
-  const eveningQuotes = quarters.map((_, index) => {
-    const c = 1900 - index;
-    return { t: evening / 1000 - (7 - index) * 900, o: c, h: c + 1, l: c - 1, c, v: 100 };
-  });
-  mock.regime.mockReturnValue({ ...regime, quarters: [quarters[7], ...eveningQuotes] });
-  view.rerender(<Guayao />);
-  expect(decision.getByText("等待")).toBeTruthy();
-  expect(decision.queryByText("持有")).toBeNull();
-  expect(decision.getByText(/1,893 點已到或越過波段失效價 1,839 點/)).toBeTruthy();
-  expect(screen.getByText(/最新完整小時線收盤 1,893 點已到或超過失效價/)).toBeTruthy();
-
-  fireEvent.click(long);
-  expect(choices.getByRole("button", { name: "波段多", pressed: true })).toBeTruthy();
-  expect(decision.getByText("等待")).toBeTruthy();
-  expect(screen.getByText("往上先看到哪裡")).toBeTruthy();
 });
 
 it("shows the official daily scope, explained hexagram and frozen alert, then marks its confirmation", () => {
@@ -258,6 +136,8 @@ it("shows the official daily scope, explained hexagram and frozen alert, then ma
   const view = render(<Guayao />);
 
   expect(screen.getByRole("heading", { level: 1, name: "台指期短線轉折判讀" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "大師二號" })).toBeNull();
+  expect(screen.queryByRole("group", { name: "選擇分析方法" })).toBeNull();
   expect(screen.getByText("依期交所日盤收盤行情推算卦象與行情階段，找出未來 3 個交易日的轉多或轉空門檻。")).toBeTruthy();
   const current = within(screen.getByRole("region", { name: "目前卦象" }));
   expect(current.getByRole("heading", { name: "師卦" })).toBeTruthy();

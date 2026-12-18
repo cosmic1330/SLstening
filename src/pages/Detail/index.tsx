@@ -127,6 +127,7 @@ const FullscreenVerticalCarousel: React.FC = () => {
       CHART_CONFIG.map((cfg) => ({
         id: cfg.id,
         content: cfg.component({
+          symbol: id,
           perd,
           visibleCount,
           setVisibleCount,
@@ -134,7 +135,7 @@ const FullscreenVerticalCarousel: React.FC = () => {
           setRightOffset,
         }),
       })),
-    [perd, visibleCount, rightOffset],
+    [id, perd, visibleCount, rightOffset],
   );
 
   const goToSlide = useCallback((index: number) => {

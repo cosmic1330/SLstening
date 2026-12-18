@@ -18,9 +18,8 @@ export function JiaobeiQuoteSubscription() {
   return null;
 }
 
-export function JiaobeiPanel({ daily, master, onCast }: {
+export function JiaobeiPanel({ daily, onCast }: {
   daily: readonly TxDailyBar[];
-  master: "one" | "two";
   onCast: (snapshot: JiaobeiSnapshot) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -39,7 +38,7 @@ export function JiaobeiPanel({ daily, master, onCast }: {
         <Box>
           <Typography id="guayao-jiaobei" component="h2" fontWeight={800}>{t("jiaobei.title")}</Typography>
           <Typography variant="body2" color={analysis.textMuted}>
-            {t(master === "one" ? "jiaobei.report.first.entry" : "jiaobei.report.entry")}
+            {t("jiaobei.report.first.entry")}
           </Typography>
         </Box>
         <Button variant="outlined" size="small" disabled={reading.status !== "ready"}

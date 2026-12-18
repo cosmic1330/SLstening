@@ -18,13 +18,21 @@ import {
 } from "recharts";
 import BaseCandlestickRectangle from "../../../../components/RechartCustoms/BaseCandlestickRectangle";
 import ChartTooltip from "../../Tooltip/ChartTooltip";
+import type { UrlTaPerdOptions } from "../../../../types";
+import { detailIndicatorScope, indicatorFocusDot, indicatorFocusStrokeWidth } from "../../indicatorFocus";
+import IndicatorFocusLabel from "../../IndicatorFocusLabel";
 import { IchimokuCombinedData, SignalResult } from "../ichimokuStrategy";
 import {
   classifyCloudThickness,
   summarizeProjectedCloud,
 } from "../projectedCloud";
 
+const tenkanColor = "#4FC3F7";
+const kijunColor = "#FFD166";
+
 interface IchimokuChartProps {
+  symbol?: string;
+  period?: UrlTaPerdOptions;
   data: IchimokuCombinedData[];
   signals: SignalResult[];
   cmfEmaPeriod?: number;
@@ -33,7 +41,7 @@ interface IchimokuChartProps {
 }
 
 const IchimokuChart = forwardRef<HTMLDivElement, IchimokuChartProps>(
-  ({ data, signals, cmfEmaPeriod = 5, timeframeLabel, onHoverChange }, ref) => {
+  ({ data, signals, cmfEmaPeriod = 5, timeframeLabel, period, symbol, onHoverChange }, ref) => {
     // Map signals for easy lookup
     const signalMap = useMemo(
       () => new Map(signals.map((s) => [String(s.t), s])),
@@ -194,12 +202,16 @@ const IchimokuChart = forwardRef<HTMLDivElement, IchimokuChartProps>(
     }, [data, signalMap, lastRealAtr]);
 
     // Find the transition point to future cloud
-    const todayBarT = useMemo(() => {
+    const todayBar = useMemo(() => {
       for (let i = mergedData.length - 1; i >= 0; i--) {
-        if (mergedData[i].c !== null) return mergedData[i].t;
+        if (mergedData[i].c !== null) return mergedData[i];
       }
       return null;
     }, [mergedData]);
+    const todayBarT = todayBar?.t ?? null;
+    const indicatorScope = detailIndicatorScope(symbol, period, todayBarT);
+    const focusKijun = indicatorScope === "daily" && todayBar?.kijun != null;
+    const focusNightTrend = indicatorScope === "hourlyNight" && todayBar?.tenkan != null && todayBar?.kijun != null;
 
     const futureAnalysis = useMemo(() => {
       if (!todayBarT) return null;
@@ -270,6 +282,14 @@ const IchimokuChart = forwardRef<HTMLDivElement, IchimokuChartProps>(
           width: "100%",
         }}
       >
+        {(focusKijun || focusNightTrend) && (
+          <Box sx={{ flexShrink: 0, mb: 0.5 }}>
+            {focusKijun && <IndicatorFocusLabel label="kijun" colors={[kijunColor]} />}
+            {focusNightTrend && (
+              <IndicatorFocusLabel label="ichimokuNight" colors={[tenkanColor, kijunColor]} />
+            )}
+          </Box>
+        )}
         {/* 1. Main Chart: Price + Ichimoku (75%) */}
         <Box sx={{ position: "relative", width: "100%", height: "75%", minHeight: 0 }}>
         <ResponsiveContainer width="100%" height="100%">
@@ -336,17 +356,19 @@ const IchimokuChart = forwardRef<HTMLDivElement, IchimokuChartProps>(
             {/* Ichimoku Lines */}
             <Line
               dataKey="tenkan"
-              stroke="#4FC3F7"
+              stroke={tenkanColor}
               strokeWidth={1}
+              isAnimationActive={!focusNightTrend}
               opacity={0.85}
               dot={false}
               name="轉換線"
             />
             <Line
               dataKey="kijun"
-              stroke="#FFD166"
-              strokeWidth={1.8}
-              opacity={0.95}
+              stroke={kijunColor}
+              strokeWidth={focusKijun || focusNightTrend ? indicatorFocusStrokeWidth : 1.8}
+              isAnimationActive={!(focusKijun || focusNightTrend)}
+              opacity={focusKijun || focusNightTrend ? 1 : 0.95}
               dot={false}
               name="基準線"
             />
@@ -385,6 +407,13 @@ const IchimokuChart = forwardRef<HTMLDivElement, IchimokuChartProps>(
                 fill="rgba(255,255,255,0.03)"
                 stroke="none"
               />
+            )}
+
+            {focusNightTrend && (
+              <ReferenceDot {...indicatorFocusDot} x={todayBar.t} y={todayBar.tenkan!} fill={tenkanColor} />
+            )}
+            {(focusKijun || focusNightTrend) && (
+              <ReferenceDot {...indicatorFocusDot} x={todayBar.t} y={todayBar.kijun!} fill={kijunColor} />
             )}
 
             {/* 2. Today Marker with Label */}

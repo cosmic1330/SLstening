@@ -14,6 +14,7 @@ import {
   ComposedChart,
   Customized,
   Line,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Scatter,
@@ -28,6 +29,10 @@ import { UrlTaPerdOptions } from "../../../types";
 import { calculateIndicators } from "../../../utils/indicatorUtils";
 import ChartTooltip from "../Tooltip/ChartTooltip";
 import useToolbarSettings from "../GlassBar/useToolbarSettings";
+import { detailIndicatorScope, indicatorFocusDot, indicatorFocusStrokeWidth } from "../indicatorFocus";
+import IndicatorFocusLabel from "../IndicatorFocusLabel";
+
+const supertrendColor = "#589bf3";
 
 const BuyArrow = (props: any) => {
   const { cx, cy } = props;
@@ -76,12 +81,14 @@ const ExitArrow = (props: any) => {
 };
 
 export default function ATR({
+  symbol,
   perd,
   visibleCount,
   setVisibleCount,
   rightOffset,
   setRightOffset,
 }: {
+  symbol?: string;
   perd?: UrlTaPerdOptions;
   visibleCount: number;
   setVisibleCount: React.Dispatch<React.SetStateAction<number>>;
@@ -218,6 +225,11 @@ export default function ATR({
       rightOffset === 0 ? undefined : -rightOffset,
     );
   }, [allPoints, visibleCount, rightOffset]);
+  const latestVisibleBar = chartData[chartData.length - 1];
+  const focusSupertrend =
+    detailIndicatorScope(symbol, perd, latestVisibleBar?.t) === "hourlyNight" &&
+    settings.atrLen === 10 && settings.atrMultHourly === 1.4 &&
+    latestVisibleBar?.supertrend != null;
 
   const yDomain = useMemo(() => {
     if (chartData.length === 0) return ["auto", "auto"];
@@ -300,6 +312,11 @@ export default function ATR({
           </Box>
       </Menu>
 
+      {focusSupertrend && (
+        <Box sx={{ flexShrink: 0, mb: 0.5 }}>
+          <IndicatorFocusLabel label="supertrendNight" colors={[supertrendColor]} />
+        </Box>
+      )}
       <Box
         ref={chartContainerRef}
         sx={{ flexGrow: 1, minHeight: 0, width: "100%" }}
@@ -308,7 +325,7 @@ export default function ATR({
           <ComposedChart
             data={chartData}
             syncId="atrSync"
-            margin={{ top: 5, right: 0, left: 0, bottom: 5 }}
+            margin={{ top: 5, right: focusSupertrend ? 10 : 0, left: 0, bottom: 5 }}
           >
             <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
             <XAxis dataKey="t" hide />
@@ -379,13 +396,22 @@ export default function ATR({
 
             <Line
               dataKey="supertrend"
-              stroke="#589bf3"
-              strokeWidth={2}
+              stroke={supertrendColor}
+              strokeWidth={focusSupertrend ? indicatorFocusStrokeWidth : 2}
+              isAnimationActive={!focusSupertrend}
               dot={false}
               activeDot={false}
               name="SuperTrend"
             />
 
+            {focusSupertrend && (
+              <ReferenceDot
+                {...indicatorFocusDot}
+                x={latestVisibleBar.t}
+                y={latestVisibleBar.supertrend!}
+                fill={supertrendColor}
+              />
+            )}
             <Scatter
               dataKey="buySignal"
               shape={<BuyArrow />}
@@ -403,7 +429,7 @@ export default function ATR({
           <ComposedChart
             data={chartData}
             syncId="atrSync"
-            margin={{ top: 5, right: 0, left: 0, bottom: 5 }}
+            margin={{ top: 5, right: focusSupertrend ? 10 : 0, left: 0, bottom: 5 }}
           >
             <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
             <XAxis dataKey="t" hide />

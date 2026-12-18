@@ -37,14 +37,22 @@ import { calculateIndicators } from "../../../utils/indicatorUtils";
 import { formatMarketTime } from "../../../utils/marketAnalysis";
 import { isDetailIntradayPeriod } from "../detailPeriods";
 import useToolbarSettings from "../GlassBar/useToolbarSettings";
+import { detailIndicatorScope, indicatorFocusDot, indicatorFocusStrokeWidth } from "../indicatorFocus";
+import IndicatorFocusLabel from "../IndicatorFocusLabel";
+
+const ma10Color = "#ffeb3b";
+const ma30Color = "#ff9800";
+const ma120Color = "#4caf50";
 
 export default function MaKbar({
+  symbol,
   perd,
   visibleCount,
   setVisibleCount,
   rightOffset,
   setRightOffset,
 }: {
+  symbol?: string;
   perd: UrlTaPerdOptions;
   visibleCount: number;
   setVisibleCount: React.Dispatch<React.SetStateAction<number>>;
@@ -158,6 +166,11 @@ export default function MaKbar({
     const start = -(visibleCount + rightOffset);
     return chartData.slice(start, end);
   }, [chartData, visibleCount, rightOffset]);
+  const latestVisibleBar = slicedChartData[slicedChartData.length - 1];
+  const indicatorScope = detailIndicatorScope(symbol, perd);
+  const focusMA10 = indicatorScope === "weekly" && settings.ma10 === 10 && visibleMAs.ma10 && latestVisibleBar?.ma10 != null;
+  const focusMA30 = indicatorScope === "daily" && settings.ma20 === 30 && visibleMAs.ma20 && latestVisibleBar?.ma20 != null;
+  const focusMA120 = indicatorScope === "daily" && settings.ma120 === 120 && visibleMAs.ma120 && latestVisibleBar?.ma120 != null;
 
   // Gap Detection
   const { gapsWithFillStatus, unfilledGaps } = useGapDetection(
@@ -641,6 +654,14 @@ export default function MaKbar({
         </Box>
       </Stack>
 
+      {(focusMA10 || focusMA30 || focusMA120) && (
+        <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" sx={{ flexShrink: 0, mb: 0.5 }}>
+          {focusMA10 && <IndicatorFocusLabel label="ma10" colors={[ma10Color]} />}
+          {focusMA30 && <IndicatorFocusLabel label="ma30" colors={[ma30Color]} />}
+          {focusMA120 && <IndicatorFocusLabel label="ma120" colors={[ma120Color]} />}
+        </Stack>
+      )}
+
       {/* Combined Chart: Price (Main) + Volume (Overlay at bottom) */}
       <Box
         ref={chartContainerRef}
@@ -650,7 +671,7 @@ export default function MaKbar({
           <ComposedChart
             data={slicedChartData}
             syncId="maSync"
-            margin={{ top: 5, right: 0, left: 0, bottom: 5 }}
+            margin={{ top: 5, right: focusMA10 || focusMA30 || focusMA120 ? 10 : 0, left: 0, bottom: 5 }}
           >
             <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
             <XAxis dataKey="t" hide />
@@ -739,21 +760,23 @@ export default function MaKbar({
             {visibleMAs.ma10 && (
               <Line
                 dataKey="ma10"
-                stroke="#ffeb3b"
+                stroke={ma10Color}
                 dot={false}
                 activeDot={false}
                 name={`MA${settings.ma10}`}
-                strokeWidth={1.5}
+                strokeWidth={focusMA10 ? indicatorFocusStrokeWidth : 1.5}
+                isAnimationActive={!focusMA10}
               />
             )}
             {visibleMAs.ma20 && (
               <Line
                 dataKey="ma20"
-                stroke="#ff9800"
+                stroke={ma30Color}
                 dot={false}
                 activeDot={false}
                 name={`MA${settings.ma20}`}
-                strokeWidth={2}
+                strokeWidth={focusMA30 ? indicatorFocusStrokeWidth : 2}
+                isAnimationActive={!focusMA30}
               />
             )}
             {visibleMAs.ma60 && (
@@ -769,11 +792,12 @@ export default function MaKbar({
             {visibleMAs.ma120 && (
               <Line
                 dataKey="ma120"
-                stroke="#4caf50"
+                stroke={ma120Color}
                 dot={false}
                 activeDot={false}
                 name={`MA${settings.ma120}`}
-                strokeWidth={1.5}
+                strokeWidth={focusMA120 ? indicatorFocusStrokeWidth : 1.5}
+                isAnimationActive={!focusMA120}
               />
             )}
             {visibleMAs.ma240 && (
@@ -785,6 +809,16 @@ export default function MaKbar({
                 name={`MA${settings.ma240}`}
                 strokeWidth={1.5}
               />
+            )}
+
+            {focusMA10 && (
+              <ReferenceDot {...indicatorFocusDot} x={latestVisibleBar.t} y={latestVisibleBar.ma10!} fill={ma10Color} />
+            )}
+            {focusMA30 && (
+              <ReferenceDot {...indicatorFocusDot} x={latestVisibleBar.t} y={latestVisibleBar.ma20!} fill={ma30Color} />
+            )}
+            {focusMA120 && (
+              <ReferenceDot {...indicatorFocusDot} x={latestVisibleBar.t} y={latestVisibleBar.ma120!} fill={ma120Color} />
             )}
 
             {/* Signal Markers */}

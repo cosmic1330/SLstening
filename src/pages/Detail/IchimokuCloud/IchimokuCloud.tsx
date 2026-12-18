@@ -7,7 +7,7 @@ import { useIchimokuData } from "./useIchimokuData";
 import useIndicatorSettings from "../../../hooks/useIndicatorSettings";
 import IchimokuHeader from "./components/IchimokuHeader";
 
-export default function Ichimoku({ perd }: { perd: UrlTaPerdOptions }) {
+export default function Ichimoku({ perd, symbol }: { perd: UrlTaPerdOptions; symbol?: string }) {
   const deals = useContext(DealsContext);
   const { settings } = useIndicatorSettings();
 
@@ -147,6 +147,8 @@ export default function Ichimoku({ perd }: { perd: UrlTaPerdOptions }) {
         signals={signals}
         cmfEmaPeriod={settings.cmfEma}
         timeframeLabel={timeframeLabel}
+        symbol={symbol}
+        period={perd}
       />
     </Container>
   );

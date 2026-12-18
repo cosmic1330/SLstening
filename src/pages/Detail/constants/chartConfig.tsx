@@ -194,7 +194,7 @@ export const CHART_CONFIG: ChartDefinition[] = [
     docContent: ichimokuDoc,
     timezoneAdvice:
       "一目均衡表在日線與週線通常較穩定；小時線的交叉與 TK 距離變化較頻繁，應搭配雲層位置及 CMF 方向確認。",
-    component: (props) => <IchimokuCloud perd={props.perd} />,
+    component: (props) => <IchimokuCloud perd={props.perd} symbol={props.symbol} />,
   },
   {
     id: "chip",

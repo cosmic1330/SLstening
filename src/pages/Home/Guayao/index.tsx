@@ -15,8 +15,6 @@ import { txDailyBarsAt } from "./jiaobei";
 import { JiaobeiPanel, JiaobeiQuoteSubscription } from "./JiaobeiPanel";
 import { JiaobeiReport, type MasterOneCast } from "./JiaobeiReport";
 import { MarketPhaseReading, ReversalLabel, reversalColors } from "./MarketVisuals";
-import MasterTwo from "./MasterTwo";
-import type { SwingSide } from "./regime";
 import { ScenarioCards } from "./ScenarioCards";
 import artwork from "./trigram-landscapes.webp";
 import useTxDaily from "./txDaily";
@@ -53,30 +51,13 @@ function TrigramArtwork({ trigram, name }: { trigram?: Trigram; name?: string })
 }
 
 export default function Guayao() {
-  const { t } = useTranslation();
-  const [second, setSecond] = useState(false);
-  const [swingSide, setSwingSide] = useState<SwingSide>("long");
   const daily = useTxDaily();
   return (
     <ThemeProvider theme={analysisTheme}>
       <JiaobeiQuoteSubscription />
       <Box sx={{ height: "100%", overflowY: "auto", bgcolor: "#11191b", color: analysis.text, colorScheme: "dark" }}>
         <Container maxWidth="lg" disableGutters sx={{ px: { xs: 3, sm: 6, lg: 8 }, pt: { xs: 4, md: 6 }, pb: 8 }}>
-          <Stack role="group" aria-label={t("regime.select")} direction="row" spacing={0.75}
-            sx={{ width: "fit-content", mb: 4, p: 0.5, border: `1px solid ${analysis.borderSubtle}`, borderRadius: "10px", bgcolor: analysis.inset }}>
-            {([false, true] as const).map(value => (
-              <Button key={String(value)} aria-pressed={second === value} onClick={() => setSecond(value)}
-                sx={{ px: 2, borderRadius: "7px", fontWeight: 750, textTransform: "none", color: second === value ? "#d6f8eb" : analysis.textMuted,
-                  bgcolor: second === value ? "#29463e" : "transparent",
-                  "&:hover": { bgcolor: second === value ? "#35564d" : "#21332f" } }}>
-                {t(value ? "regime.second" : "regime.first")}
-              </Button>
-            ))}
-          </Stack>
-          {second ? (
-            <MasterTwo daily={daily.bars ?? []} side={swingSide} onSideChange={setSwingSide}
-              artwork={(trigram, name) => <TrigramArtwork trigram={trigram} name={name} />} />
-          ) : <MasterOne daily={daily} />}
+          <MasterOne daily={daily} />
         </Container>
       </Box>
     </ThemeProvider>
@@ -137,11 +118,11 @@ function MasterOne({ daily: { bars, state, retry } }: { daily: ReturnType<typeof
           </Stack>
 
           <Box sx={{ mb: 4 }}>
-            <JiaobeiPanel daily={bars ?? []} master="one" onCast={snapshot => {
+            <JiaobeiPanel daily={bars ?? []} onCast={snapshot => {
               const asOf = Math.min(snapshot.at, snapshot.quotedAt);
               const { latest: basedOn, observation: level } = analyzeTx(txDailyBarsAt(bars ?? [], asOf));
               if (!basedOn || !level) {
-                setCast({ master: "one", snapshot });
+                setCast({ snapshot });
                 return;
               }
               const direction = level.direction === "down" ? "up" : "down";
@@ -150,7 +131,7 @@ function MasterOne({ daily: { bars, state, retry } }: { daily: ReturnType<typeof
               const remaining = comparison && "close" in comparison
                 ? Math.max(0, direction === "up" ? level.price - snapshot.price : snapshot.price - level.price)
                 : undefined;
-              setCast({ master: "one", snapshot, reversal: { direction, price: level.price, date: level.date, remaining } });
+              setCast({ snapshot, reversal: { direction, price: level.price, date: level.date, remaining } });
             }} />
           </Box>
 

@@ -6,7 +6,6 @@ import { normalizeLanguage } from "../../../i18n";
 import { semanticTokens } from "../../../theme";
 import { formatMarketTime } from "../../../utils/marketAnalysis";
 import { jiaobeiPeriods, type JiaobeiSnapshot } from "./jiaobei";
-import type { analyzeRegime, SwingSide } from "./regime";
 import { ScenarioCards } from "./ScenarioCards";
 
 const { analysis } = semanticTokens;
@@ -15,30 +14,12 @@ const downTone = "#84e2ad";
 const panel = { p: { xs: 2.5, sm: 3.5 }, border: `1px solid ${analysis.borderSubtle}`, borderRadius: "12px", bgcolor: analysis.panel };
 const castDuration = 930;
 
-export type MasterTwoCast = {
-  master: "two";
-  snapshot: JiaobeiSnapshot;
-  side: SwingSide;
-  background: {
-    action: ReturnType<typeof analyzeRegime>["action"] | undefined;
-    note: string;
-    levels?: {
-      reference: number;
-      basis: "hour" | "session";
-      entry: { low: number; high: number } | undefined;
-      invalidation: number;
-      target: number;
-    };
-  };
-};
-
 export type MasterOneCast = {
-  master: "one";
   snapshot: JiaobeiSnapshot;
   reversal?: { direction: "up" | "down"; price: number; date: number; remaining?: number };
 };
 
-export function JiaobeiReport({ cast, onBack }: { cast: MasterOneCast | MasterTwoCast; onBack: () => void }) {
+export function JiaobeiReport({ cast, onBack }: { cast: MasterOneCast; onBack: () => void }) {
   const { t, i18n } = useTranslation();
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [finished, setFinished] = useState(false);
@@ -53,9 +34,7 @@ export function JiaobeiReport({ cast, onBack }: { cast: MasterOneCast | MasterTw
     return () => window.clearTimeout(fallback);
   }, [animating]);
 
-  const { snapshot, master } = cast;
-  const background = master === "two" ? cast.background : undefined;
-  const reversal = master === "one" ? cast.reversal : undefined;
+  const { snapshot, reversal } = cast;
   const language = normalizeLanguage(i18n.resolvedLanguage);
   const number = new Intl.NumberFormat(language);
   const taipeiTime = (value: number) => new Intl.DateTimeFormat(language, {
@@ -68,15 +47,12 @@ export function JiaobeiReport({ cast, onBack }: { cast: MasterOneCast | MasterTw
   const changes = Object.values(snapshot.changes);
   const mixed = changes.some(value => value !== undefined && value > 0) && changes.some(value => value !== undefined && value < 0);
   const motion = direction !== "wait" ? direction : mixed ? "mixed" : "weak";
-  const action = background?.action;
-  const actionLabel = action === "hold" ? "regime.swing.short.actions.hold" : action ? `regime.actions.${action}` : "regime.loading";
-  const selection = master === "two" ? t(`jiaobei.report.side.${cast.side}`) : undefined;
   const observed = snapshot.mode === "live"
     ? t("jiaobei.observed", { at: taipeiTime(snapshot.at), until: taipeiTime(snapshot.until) })
     : t("jiaobei.replay", { time: replayTime.format(snapshot.quotedAt) });
-  const headline = master === "two" ? t(`jiaobei.report.headline.${cast.side}.${direction}`) :
-    reversal?.remaining === 0 ? t(`jiaobei.report.first.reached.${reversal.direction}`) :
-      t(`jiaobei.report.first.headline.${direction}`);
+  const headline = reversal?.remaining === 0
+    ? t(`jiaobei.report.first.reached.${reversal.direction}`)
+    : t(`jiaobei.report.first.headline.${direction}`);
 
   if (animating) {
     return (
@@ -112,15 +88,15 @@ export function JiaobeiReport({ cast, onBack }: { cast: MasterOneCast | MasterTw
   return (
     <Stack component="article" aria-labelledby="jiaobei-report-title" spacing={2.5}>
       <Button onClick={onBack} startIcon={<ArrowBackIcon />} sx={{ alignSelf: "flex-start", color: analysis.text, textTransform: "none" }}>
-        {t(master === "one" ? "jiaobei.report.first.back" : "jiaobei.report.back")}
+        {t("jiaobei.report.first.back")}
       </Button>
       <Box component="header" sx={{ ...panel, borderColor: "#49685f", background: "linear-gradient(130deg,#293e36,#1a2725 75%)" }}>
         <Typography ref={heading} id="jiaobei-report-title" component="h1" tabIndex={-1}
           sx={{ fontSize: { xs: "1.55rem", sm: "2rem" }, fontWeight: 850 }}>
-          {t(master === "one" ? "jiaobei.report.first.title" : "jiaobei.report.title")}
+          {t("jiaobei.report.first.title")}
         </Typography>
         <Typography variant="body2" color={analysis.textMuted} sx={{ mt: 0.75 }}>
-          {selection ? `${selection} · ${observed}` : observed}
+          {observed}
         </Typography>
         <Typography component="p" sx={{ mt: 2, fontSize: { xs: "1.2rem", sm: "1.55rem" }, fontWeight: 800,
           color: direction === "up" ? upTone : direction === "down" ? downTone : analysis.text }}>
@@ -134,7 +110,7 @@ export function JiaobeiReport({ cast, onBack }: { cast: MasterOneCast | MasterTw
         <Stack direction="row" gap={1.5} alignItems="baseline" flexWrap="wrap" sx={{ mt: 1 }}>
           <Typography sx={{ fontWeight: 850, fontSize: "1.45rem", fontVariantNumeric: "tabular-nums" }}>{points(price)}</Typography>
           <Typography variant="body2" color={analysis.textMuted}>
-            {t("jiaobei.report.quote", { session: t(`regime.${snapshot.session}`), time: taipeiTime(snapshot.quotedAt) })}
+            {t("jiaobei.report.quote", { session: t(`jiaobei.session.${snapshot.session}`), time: taipeiTime(snapshot.quotedAt) })}
           </Typography>
         </Stack>
         {range && location ? (
@@ -165,7 +141,7 @@ export function JiaobeiReport({ cast, onBack }: { cast: MasterOneCast | MasterTw
             id, color, title: t(`jiaobei.report.scenario.${id}.title`),
             detail: t(`jiaobei.report.scenario.${id}.detail`, {
               low: number.format(range.low), high: number.format(range.high),
-              effect: id === "inside" ? "" : master === "two" ? t(`jiaobei.report.effect.${cast.side}.${id}`) :
+              effect: id === "inside" ? "" :
                 reversal?.direction === id && reversal.remaining !== undefined
                   ? t("jiaobei.report.first.watchNext", { price: number.format(reversal.price) })
                   : t(`jiaobei.report.first.effect.${id}`),
@@ -193,51 +169,26 @@ export function JiaobeiReport({ cast, onBack }: { cast: MasterOneCast | MasterTw
         <Typography variant="caption" component="p" color={analysis.textMuted} sx={{ mt: 1 }}>{t("jiaobei.report.dailyBasis")}</Typography>
       </Box>
 
-      {master === "one" ? (
-        <Box component="section" aria-labelledby="jiaobei-report-reversal" sx={panel}>
-          <Typography id="jiaobei-report-reversal" component="h2" fontWeight={800}>{t("jiaobei.report.first.reversalTitle")}</Typography>
-          {reversal ? (
-            <>
-              <Typography variant="body2" sx={{ mt: 1, fontWeight: 750 }}>
-                {t(`jiaobei.report.first.level.${reversal.direction}`, {
-                  price: number.format(reversal.price), date: formatMarketTime(reversal.date),
-                })}
-              </Typography>
-              <Typography variant="body2" color={analysis.textMuted} sx={{ mt: 0.75 }}>
-                {reversal.remaining === undefined ? t("jiaobei.report.first.unaligned") :
-                  reversal.remaining === 0 ? t("jiaobei.report.first.reachedNote") :
-                    t("jiaobei.report.first.remaining", { points: number.format(reversal.remaining) })}
-              </Typography>
-              <Typography variant="caption" component="p" color={analysis.textMuted} sx={{ mt: 0.75 }}>
-                {t("jiaobei.report.first.closeConfirms")}
-              </Typography>
-            </>
-          ) : <Typography variant="body2" color={analysis.textMuted} sx={{ mt: 1 }}>{t("jiaobei.report.first.noLevel")}</Typography>}
-        </Box>
-      ) : background && (
-      <Box component="section" aria-labelledby="jiaobei-report-swing" sx={panel}>
-        <Typography id="jiaobei-report-swing" component="h2" fontWeight={800}>{t("jiaobei.report.swingTitle")}</Typography>
-        {snapshot.mode === "replay" && (
-          <Typography variant="caption" color={analysis.textMuted}>{t("jiaobei.report.replaySwingBasis")}</Typography>
-        )}
-        <Typography variant="body2" sx={{ mt: 1 }}>{t(actionLabel)} · {background.note}</Typography>
-        {background.levels && (
+      <Box component="section" aria-labelledby="jiaobei-report-reversal" sx={panel}>
+        <Typography id="jiaobei-report-reversal" component="h2" fontWeight={800}>{t("jiaobei.report.first.reversalTitle")}</Typography>
+        {reversal ? (
           <>
+            <Typography variant="body2" sx={{ mt: 1, fontWeight: 750 }}>
+              {t(`jiaobei.report.first.level.${reversal.direction}`, {
+                price: number.format(reversal.price), date: formatMarketTime(reversal.date),
+              })}
+            </Typography>
             <Typography variant="body2" color={analysis.textMuted} sx={{ mt: 0.75 }}>
-              {t(`jiaobei.report.basis.${background.levels.basis}`, { price: number.format(background.levels.reference) })}
+              {reversal.remaining === undefined ? t("jiaobei.report.first.unaligned") :
+                reversal.remaining === 0 ? t("jiaobei.report.first.reachedNote") :
+                  t("jiaobei.report.first.remaining", { points: number.format(reversal.remaining) })}
             </Typography>
-            <Typography variant="body2" sx={{ mt: 1 }}>
-              {background.levels.entry
-                ? t("jiaobei.report.swingRange", { low: number.format(background.levels.entry.low), high: number.format(background.levels.entry.high) })
-                : t("jiaobei.report.noSwingRange")}
-            </Typography>
-            <Typography variant="body2" sx={{ mt: 0.5 }}>
-              {t(`jiaobei.report.swingLevels.${cast.side}`, { invalidation: number.format(background.levels.invalidation), target: number.format(background.levels.target) })}
+            <Typography variant="caption" component="p" color={analysis.textMuted} sx={{ mt: 0.75 }}>
+              {t("jiaobei.report.first.closeConfirms")}
             </Typography>
           </>
-        )}
+        ) : <Typography variant="body2" color={analysis.textMuted} sx={{ mt: 1 }}>{t("jiaobei.report.first.noLevel")}</Typography>}
       </Box>
-      )}
     </Stack>
   );
 }

@@ -904,8 +904,7 @@
         "ma120": "MA120 · Secondary support",
         "ma10": "MA10 · Weekly trend reference",
         "kijun": "Kijun 26 · Support reference",
-        "ichimokuNight": "Tenkan / Kijun · Night session trend",
-        "supertrendNight": "Supertrend · Night session support and resistance"
+        "ichimokuNight": "Tenkan / Kijun · Night session trend"
       },
       "chartAdvice": {
         "bollean": "Bollinger Bands suit range-bound and breakout markets; use EMA 200 to assess the primary trend.",
@@ -964,6 +963,7 @@
         "week": "week"
       },
       "tooltip": {
+        "supertrendThreshold": "Breakout threshold",
         "marketEnvironment": "Market environment (MESS)",
         "diagnosis": "Diagnosis",
         "noSignal": "No significant consolidation signal",

@@ -23,6 +23,7 @@ interface ChartTooltipProps {
   dateFormatter?: (tick: number | string) => string;
   showIchimoku?: boolean;
   showMESS?: boolean;
+  supertrendThresholdColor?: string;
 }
 
 const SIGNAL_KEYS = [
@@ -55,6 +56,7 @@ const ChartTooltip = ({
   dateFormatter = formatDateTick,
   showIchimoku = true,
   showMESS = true,
+  supertrendThresholdColor,
 }: ChartTooltipProps) => {
   const { t, i18n } = useTranslation();
   const numberFormat = new Intl.NumberFormat(
@@ -269,7 +271,18 @@ const ChartTooltip = ({
         ];
 
     // Sort payload: Signal entries first, then Indicators
-    const sortedPayload = [...payload].sort((a, b) => {
+    const sortedPayload = [...payload];
+    if (supertrendThresholdColor && data.supertrendThreshold != null) {
+      sortedPayload.push({
+        dataKey: "supertrendThreshold",
+        name: t("Pages.Detail.tooltip.supertrendThreshold"),
+        color: supertrendThresholdColor,
+        value: new Intl.NumberFormat(normalizeLanguage(i18n.resolvedLanguage), {
+          maximumFractionDigits: 4,
+        }).format(data.supertrendThreshold),
+      });
+    }
+    sortedPayload.sort((a, b) => {
       const isSignalA = SIGNAL_KEYS.includes(a.dataKey);
       const isSignalB = SIGNAL_KEYS.includes(b.dataKey);
       if (isSignalA && !isSignalB) return -1;

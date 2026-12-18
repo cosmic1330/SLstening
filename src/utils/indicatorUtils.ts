@@ -54,6 +54,9 @@ export interface EnhancedDealData {
   dif: number | null;
   atr: number | null;
   supertrend: number | null;
+  supertrendUpperBand: number;
+  supertrendLowerBand: number;
+  supertrendIsUp: boolean;
   donchianUb: number | null;
   donchianLb: number | null;
   donchianMa: number | null;
@@ -217,6 +220,9 @@ export function calculateIndicators(
       dif: macdData.dif ? macdData.dif[macdData.dif.length - 1] : null,
       atr: stResult.atr ?? null,
       supertrend: stResult.value,
+      supertrendUpperBand: stResult.state.prevFinalUpperBand,
+      supertrendLowerBand: stResult.state.prevFinalLowerBand,
+      supertrendIsUp: stResult.direction === -1,
       donchianUb: donchianResult.upper,
       donchianLb: donchianResult.lower,
       donchianMa: donchianResult.middle,

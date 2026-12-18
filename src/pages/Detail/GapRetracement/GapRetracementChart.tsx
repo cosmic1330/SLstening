@@ -10,7 +10,7 @@ import {
 import BaseCandlestickRectangle from "../../../components/RechartCustoms/BaseCandlestickRectangle";
 import { DealsContext } from "../../../context/DealsContext";
 import { normalizeLanguage } from "../../../i18n";
-import { DETAIL_MIN_GAP_PERCENT, detectGaps, GapType } from "../../../utils/detectGaps";
+import { detectGaps, GapType, isGapFilled } from "../../../utils/detectGaps";
 import { formatMarketTime } from "../../../utils/marketAnalysis";
 import { gapRetracement, type ManualHigh } from "./gapRetracement";
 import ReboundLines, { levelColors } from "./ReboundLines";
@@ -32,7 +32,14 @@ export default function GapRetracementChart() {
   const end = cutoffIndex < 0 ? last : cutoffIndex;
   const history = useMemo(() => bars.slice(0, end + 1), [bars, end]);
   const visible = useMemo(() => history.slice(-count), [history, count]);
-  const gaps = useMemo(() => detectGaps(bars, DETAIL_MIN_GAP_PERCENT).reverse(), [bars]);
+  const gaps = useMemo(() => {
+    const indexByDate = new Map(bars.map((bar, index) => [bar.t, index]));
+    return detectGaps(bars, 0).reverse().map(gap => {
+      const index = indexByDate.get(gap.date)!;
+      const { fillDate } = isGapFilled(gap, bars.slice(index + 1));
+      return { ...gap, startDate: bars[index - 1].t, fillDate };
+    });
+  }, [bars]);
   const { support, resistance } = useMemo(() => {
     const current = history[end];
     if (!current) return {};
@@ -160,12 +167,27 @@ export default function GapRetracementChart() {
               <Line key={key} dataKey={key} name={t(`gapRetracement.${key}`)}
                 stroke="transparent" dot={false} activeDot={false} isAnimationActive={false} />
             ))}
-            {support && <ReferenceArea x1={Math.max(first, support.gap.date)} x2={current.t}
-              y1={support.gap.low} y2={support.gap.high} ifOverflow="extendDomain" fill="#fa666d" fillOpacity={0.16}
-              stroke="#fa666d" strokeDasharray="4 3" strokeOpacity={0.8} />}
-            {resistance && <ReferenceArea x1={Math.max(first, resistance.gap.date)} x2={current.t}
-              y1={resistance.gap.low} y2={resistance.gap.high} ifOverflow="extendDomain" fill="#52c41a" fillOpacity={0.16}
-              stroke="#52c41a" strokeDasharray="4 3" strokeOpacity={0.8} />}
+            {gaps.map(gap => {
+              if (gap.date > current.t) return null;
+              const fillDate = gap.fillDate !== undefined && gap.fillDate <= current.t ? gap.fillDate : undefined;
+              const filled = fillDate !== undefined;
+              const isSupport = gap.date === support?.gap.date;
+              if (!filled && gap.type === GapType.UP && !isSupport) return null;
+
+              const start = Math.max(first, gap.startDate);
+              const stop = fillDate ?? current.t;
+              if (stop <= start) return null;
+
+              const color = gap.type === GapType.DOWN ? "#52c41a" : "#fa666d";
+              const extendDomain = gap.date >= first || isSupport || gap.date === resistance?.gap.date;
+              return <ReferenceArea key={gap.date}
+                className={`gap-zone gap-zone--${gap.type} gap-zone--${filled ? "filled" : "unfilled"}`}
+                x1={start} x2={stop} y1={gap.low} y2={gap.high}
+                ifOverflow={extendDomain ? "extendDomain" : "hidden"}
+                fill={color} fillOpacity={filled ? 0.05 : 0.16}
+                stroke={color} strokeDasharray="4 3" strokeOpacity={filled ? 0.28 : 0.8}
+                pointerEvents="none" />;
+            })}
             <Customized component={BaseCandlestickRectangle} />
             {rebound && Math.min(rebound.highDate, rebound.lowDate) >= first && (
               <ReferenceLine

@@ -136,6 +136,7 @@ it("replays only the bars seen at the selected time, including before a later br
   ];
   const { container } = render(<DealsContext.Provider value={series}><GapRetracementChart /></DealsContext.Provider>);
   expect(screen.getByRole("status").textContent).toBe("已跌破缺口，這一輪反彈失效");
+  expect(container.querySelector(".gap-zone--up.gap-zone--filled .recharts-reference-area-rect")).toBeTruthy();
   expect(screen.getAllByText("已到達")).toHaveLength(2);
   expect(screen.queryByText("下一關")).toBeNull();
   const previous = screen.getByRole("button", { name: "前一根 K 棒" });
@@ -172,7 +173,8 @@ it("shows overhead resistance before the touch and switches between both sets of
   expect(screen.getByRole("button", { name: "回落參考" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByText(/上漲前低點 101.*壓力高點 107/)).toBeTruthy();
   expect(screen.getByText("104.708", { selector: "p" })).toBeTruthy();
-  expect(container.querySelectorAll(".recharts-reference-area-rect")).toHaveLength(2);
+  expect(container.querySelectorAll(".gap-zone--unfilled .recharts-reference-area-rect")).toHaveLength(2);
+  expect(container.querySelectorAll(".gap-zone--filled .recharts-reference-area-rect")).toHaveLength(1);
   expect(container.querySelectorAll("[data-ratio]")).toHaveLength(5);
   fireEvent.click(screen.getByRole("button", { name: "反彈參考" }));
   expect(screen.getByText("105.168", { selector: "p" })).toBeTruthy();
@@ -180,4 +182,63 @@ it("shows overhead resistance before the touch and switches between both sets of
   expect(screen.getByText("上方缺口壓力 105～108")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "回落參考" })).toBeNull();
   expect(screen.queryByText("104.708")).toBeNull();
+});
+
+it("shows multiple unfilled down gaps, fades a filled gap, and replays its earlier state", async () => {
+  await i18n.changeLanguage("zh-TW");
+  const series: TaType = [
+    { t: 20261208, o: 128, h: 130, l: 120, c: 125, v: 20 },
+    { t: 20261209, o: 113, h: 115, l: 110, c: 112, v: 20 },
+    { t: 20261210, o: 103, h: 105, l: 100, c: 102, v: 20 },
+    { t: 20261211, o: 104, h: 108, l: 101, c: 107, v: 20 },
+    { t: 20261214, o: 107, h: 110, l: 105, c: 108, v: 20 },
+    { t: 20261215, o: 108, h: 109, l: 104, c: 106, v: 20 },
+  ];
+  const { container } = render(<DealsContext.Provider value={series}><GapRetracementChart /></DealsContext.Provider>);
+  const downAreas = (status: "filled" | "unfilled") =>
+    container.querySelectorAll(`.gap-zone--down.gap-zone--${status} .recharts-reference-area-rect`);
+  expect(downAreas("unfilled")).toHaveLength(1);
+  expect(downAreas("filled")).toHaveLength(1);
+  const [filled] = downAreas("filled");
+  const [unfilled] = downAreas("unfilled");
+  expect(unfilled.getAttribute("fill")).toBe("#52c41a");
+  expect(Number(filled.getAttribute("fill-opacity"))).toBeLessThan(Number(unfilled.getAttribute("fill-opacity")));
+  expect(Number(filled.getAttribute("x")) + Number(filled.getAttribute("width")))
+    .toBeLessThan(Number(unfilled.getAttribute("x")) + Number(unfilled.getAttribute("width")));
+
+  const previous = screen.getByRole("button", { name: "前一根 K 棒" });
+  fireEvent.click(previous);
+  fireEvent.click(previous);
+  expect(downAreas("unfilled")).toHaveLength(2);
+  expect(downAreas("filled")).toHaveLength(0);
+
+  fireEvent.click(previous);
+  expect(screen.getByText("回看至 2026-12-10")).toBeTruthy();
+  expect(downAreas("unfilled")).toHaveLength(2);
+
+  fireEvent.click(previous);
+  expect(downAreas("unfilled")).toHaveLength(1);
+});
+
+it.each<{ status: "filled" | "unfilled"; series: TaType }>([
+  {
+    status: "filled",
+    series: [
+      { t: 202612160500, o: 36029, h: 36130, l: 35751, c: 35788, v: 0.743 },
+      { t: 202612160900, o: 35590, h: 35683, l: 35456, c: 35660, v: 2.787 },
+      { t: 202612161000, o: 35663, h: 35681, l: 34815, c: 35115, v: 10.555 },
+      { t: 202612161100, o: 35105, h: 36120, l: 35051, c: 35959, v: 9.323 },
+    ],
+  },
+  {
+    status: "unfilled",
+    series: [
+      { t: 202612180500, o: 39982, h: 40111, l: 39946, c: 40075, v: 1.578 },
+      { t: 202612180900, o: 39500, h: 39667, l: 39350, c: 39539, v: 5.667 },
+      { t: 202612181000, o: 39542, h: 39595, l: 38857, c: 39123, v: 22.548 },
+    ],
+  },
+])("shows the $status TX hourly down gap from the screenshot", ({ status, series }) => {
+  const { container } = render(<DealsContext.Provider value={series}><GapRetracementChart /></DealsContext.Provider>);
+  expect(container.querySelector(`.gap-zone--down.gap-zone--${status} .recharts-reference-area-rect`)).toBeTruthy();
 });

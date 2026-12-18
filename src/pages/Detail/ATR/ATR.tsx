@@ -15,7 +15,6 @@ import {
   ComposedChart,
   Customized,
   Line,
-  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Scatter,
@@ -25,6 +24,7 @@ import {
 } from "recharts";
 import BaseCandlestickRectangle from "../../../components/RechartCustoms/BaseCandlestickRectangle";
 import { DEFAULT_INDICATOR_SETTINGS } from "../../../account/snapshot";
+import { supertrendBandThreshold } from "../../../cls_tools/supertrend";
 import { DealsContext } from "../../../context/DealsContext";
 import useIndicatorSettings from "../../../hooks/useIndicatorSettings";
 import { UrlTaPerdOptions } from "../../../types";
@@ -32,10 +32,10 @@ import { calculateIndicators } from "../../../utils/indicatorUtils";
 import ChartTooltip from "../Tooltip/ChartTooltip";
 import useToolbarSettings from "../GlassBar/useToolbarSettings";
 import { isDetailIntradayPeriod } from "../detailPeriods";
-import { detailIndicatorScope, indicatorFocusDot, indicatorFocusStrokeWidth } from "../indicatorFocus";
-import IndicatorFocusLabel from "../IndicatorFocusLabel";
+import { detailIndicatorScope } from "../indicatorFocus";
 
 const supertrendColor = "#589bf3";
+const bandThresholdColor = "#ffc27a";
 
 const BuyArrow = (props: any) => {
   const { cx, cy } = props;
@@ -43,13 +43,13 @@ const BuyArrow = (props: any) => {
   return (
     <g>
       <path
-        d={`M${cx},${cy + 10} L${cx - 6},${cy + 20} L${cx + 6},${cy + 20} Z`}
+        d={`M${cx},${cy + 5} L${cx - 5},${cy + 13} L${cx + 5},${cy + 13} Z`}
         fill="#f44336"
         stroke="#c62828"
       />
       <text
         x={cx}
-        y={cy + 35}
+        y={cy + 24}
         textAnchor="middle"
         fill="#f44336"
         fontSize="10px"
@@ -66,13 +66,13 @@ const ExitArrow = (props: any) => {
   return (
     <g>
       <path
-        d={`M${cx},${cy - 10} L${cx - 6},${cy - 20} L${cx + 6},${cy - 20} Z`}
+        d={`M${cx},${cy - 5} L${cx - 5},${cy - 13} L${cx + 5},${cy - 13} Z`}
         fill="#4caf50"
         stroke="#2e7d32"
       />
       <text
         x={cx}
-        y={cy - 30}
+        y={cy - 16}
         textAnchor="middle"
         fill="#4caf50"
         fontSize="10px"
@@ -103,6 +103,7 @@ export default function ATR({
   const atrLengthKey = isDetailIntradayPeriod(perd) ? "atrLenIntraday" : "atrLen";
   const atrLength = settings[atrLengthKey];
   const atrLengthLabel = t(`settings.indicator.${atrLengthKey}`);
+  const atrMultiplier = perd === UrlTaPerdOptions.Hour ? settings.atrMultHourly : settings.atrMult;
   const deals = useContext(DealsContext);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 
@@ -180,44 +181,45 @@ export default function ATR({
     const basePoints = calculateIndicators(deals, {
       ...settings,
       atrLen: atrLength,
-      atrMult:
-        perd === UrlTaPerdOptions.Hour
-          ? settings.atrMultHourly
-          : settings.atrMult,
+      atrMult: atrMultiplier,
     });
 
-    // Locally calculate Supertrend crossover signals for ATR display
     return basePoints.map((d, i) => {
+      const prev = basePoints[i - 1];
+      const isLowerBand = d.supertrendIsUp;
+      const previousBand = isLowerBand ? prev?.supertrendLowerBand : prev?.supertrendUpperBand;
+      const supertrendThreshold =
+        d.supertrend != null && prev?.atr != null && previousBand != null &&
+        (isLowerBand ? prev.c >= previousBand : prev.c <= previousBand)
+          ? supertrendBandThreshold(
+            isLowerBand ? d.l : d.h,
+            { c: prev.c, atr: prev.atr, band: previousBand },
+            atrLength,
+            atrMultiplier,
+            i,
+            isLowerBand ? "lower" : "upper",
+          )
+          : undefined;
       const macdSignal = d.dif !== null && d.osc !== null ? d.dif - d.osc : null;
       const positiveOsc = d.osc !== null && d.osc > 0 ? d.osc : 0;
       const negativeOsc = d.osc !== null && d.osc < 0 ? d.osc : 0;
-      if (i === 0) {
-        return {
-          ...d,
-          buySignal: null,
-          exitSignal: null,
-          macdSignal,
-          positiveOsc,
-          negativeOsc,
-        };
-      }
-      const prev = basePoints[i - 1];
       let buySignal = null;
       let exitSignal = null;
 
-      if (prev.supertrend && d.supertrend) {
+      if (prev?.supertrend && d.supertrend) {
         // 進場：價格站上 Supertrend (原本在線下，現在在線上)
         if (prev.c < prev.supertrend && d.c > d.supertrend) {
-          buySignal = d.l * 0.98;
+          buySignal = d.supertrend;
         }
         // 出場：價格跌破 Supertrend (原本在線上，現在在線下)
         if (prev.c > prev.supertrend && d.c < d.supertrend) {
-          exitSignal = d.h * 1.02;
+          exitSignal = d.supertrend;
         }
       }
 
       return {
         ...d,
+        supertrendThreshold,
         buySignal,
         exitSignal,
         macdSignal,
@@ -225,7 +227,7 @@ export default function ATR({
         negativeOsc,
       };
     });
-  }, [deals, settings, perd, atrLength]);
+  }, [deals, settings, atrLength, atrMultiplier]);
 
   const chartData = useMemo(() => {
     return allPoints.slice(
@@ -234,6 +236,7 @@ export default function ATR({
     );
   }, [allPoints, visibleCount, rightOffset]);
   const latestVisibleBar = chartData[chartData.length - 1];
+  const bandThreshold = latestVisibleBar?.supertrendThreshold;
   const focusSupertrend =
     detailIndicatorScope(symbol, perd, latestVisibleBar?.t) === "hourlyNight" &&
     atrLength === DEFAULT_INDICATOR_SETTINGS.atrLenIntraday &&
@@ -251,14 +254,16 @@ export default function ATR({
       if (d.supertrend != null && d.supertrend < min) min = d.supertrend;
       if (d.ma20 != null && d.ma20 > max) max = d.ma20;
       if (d.ma20 != null && d.ma20 < min) min = d.ma20;
-      if (d.buySignal != null && d.buySignal < min) min = d.buySignal;
-      if (d.exitSignal != null && d.exitSignal > max) max = d.exitSignal;
     });
 
     if (min === Infinity || max === -Infinity) return ["auto", "auto"];
+    if (bandThreshold !== undefined) {
+      min = Math.min(min, bandThreshold);
+      max = Math.max(max, bandThreshold);
+    }
     const padding = Math.max((max - min) * 0.05, Math.abs(max) * 0.005);
     return [min - padding, max + padding];
-  }, [chartData]);
+  }, [chartData, bandThreshold]);
 
   if (chartData.length === 0) {
     return (
@@ -322,20 +327,15 @@ export default function ATR({
           </Box>
       </Menu>
 
-      {focusSupertrend && (
-        <Box sx={{ flexShrink: 0, mb: 0.5 }}>
-          <IndicatorFocusLabel label="supertrendNight" colors={[supertrendColor]} />
-        </Box>
-      )}
       <Box
         ref={chartContainerRef}
-        sx={{ flexGrow: 1, minHeight: 0, width: "100%" }}
+        sx={{ position: "relative", flexGrow: 1, minHeight: 0, width: "100%" }}
       >
         <ResponsiveContainer width="100%" height="70%">
           <ComposedChart
             data={chartData}
             syncId="atrSync"
-            margin={{ top: 5, right: focusSupertrend ? 10 : 0, left: 0, bottom: 5 }}
+            margin={{ top: 20, right: focusSupertrend ? 10 : 0, left: 0, bottom: 16 }}
           >
             <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
             <XAxis dataKey="t" hide />
@@ -357,6 +357,7 @@ export default function ATR({
               content={
                 <ChartTooltip
                   hideKeys={["buySignal", "exitSignal", "direction"]}
+                  supertrendThresholdColor={bandThresholdColor}
                 />
               }
               offset={50}
@@ -407,19 +408,24 @@ export default function ATR({
             <Line
               dataKey="supertrend"
               stroke={supertrendColor}
-              strokeWidth={focusSupertrend ? indicatorFocusStrokeWidth : 2}
+              strokeWidth={3}
               isAnimationActive={!focusSupertrend}
               dot={false}
               activeDot={false}
               name="SuperTrend"
             />
 
-            {focusSupertrend && (
-              <ReferenceDot
-                {...indicatorFocusDot}
-                x={latestVisibleBar.t}
-                y={latestVisibleBar.supertrend!}
-                fill={supertrendColor}
+            {bandThreshold !== undefined && (
+              <ReferenceLine
+                className="atr-band-threshold"
+                isFront
+                segment={[
+                  { x: chartData[Math.max(0, chartData.length - 9)].t, y: bandThreshold },
+                  { x: latestVisibleBar.t, y: bandThreshold },
+                ]}
+                stroke={bandThresholdColor}
+                strokeDasharray="5 4"
+                pointerEvents="none"
               />
             )}
             <Scatter

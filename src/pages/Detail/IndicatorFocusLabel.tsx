@@ -1,7 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
-type FocusLabel = "ma30" | "ma120" | "ma10" | "kijun" | "ichimokuNight" | "supertrendNight";
+type FocusLabel = "ma30" | "ma120" | "ma10" | "kijun" | "ichimokuNight";
 
 export default function IndicatorFocusLabel({
   label,

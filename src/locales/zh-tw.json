@@ -904,8 +904,7 @@
         "ma120": "MA120 · 備用支撐",
         "ma10": "MA10 · 週線方向參考",
         "kijun": "基準線 26 · 支撐參考",
-        "ichimokuNight": "轉換線／基準線 · 夜盤方向參考",
-        "supertrendNight": "Supertrend · 夜盤支撐壓力"
+        "ichimokuNight": "轉換線／基準線 · 夜盤方向參考"
       },
       "chartAdvice": {
         "bollean": "布林通道策略適合震盪與突破市場，配合 EMA 200 判斷大趨勢。",
@@ -964,6 +963,7 @@
         "week": "週"
       },
       "tooltip": {
+        "supertrendThreshold": "突破門檻",
         "marketEnvironment": "市場環境（MESS）",
         "diagnosis": "診斷",
         "noSignal": "盤整無顯著訊號",

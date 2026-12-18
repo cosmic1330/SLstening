@@ -6,6 +6,36 @@ export interface SupertrendState {
   prevDirection: number; // 1 for downtrend (sell), -1 for uptrend (buy)
 }
 
+/** Price at which this candle's basic band equals the previous final band. */
+export function supertrendBandThreshold(
+  fixedExtreme: number,
+  previous: { c: number; atr: number; band: number },
+  period: number,
+  multiplier: number,
+  index: number,
+  band: "upper" | "lower",
+) {
+  const samples = index < period ? index + 1 : period;
+  const lowerSlope = 0.5 - multiplier / samples;
+  // A band that can move in either direction as price falls has no single downside threshold.
+  if (lowerSlope < 0) return undefined;
+
+  // Reflect prices for the lower band so both cases use the same upper-band equation.
+  const sign = band === "upper" ? 1 : -1;
+  const high = sign * fixedExtreme;
+  const previousClose = sign * previous.c;
+  const splitLow = Math.min(high, previousClose);
+  const trueRange = Math.max(high, previousClose) - splitLow;
+  const atr = (previous.atr * (samples - 1) + trueRange) / samples;
+  const bandAtSplit = (high + splitLow) / 2 + multiplier * atr;
+  const distance = sign * previous.band - bandAtSplit;
+  const slope = distance > 0 ? 0.5 : lowerSlope;
+  if (slope === 0) return undefined;
+
+  const threshold = sign * (splitLow + distance / slope);
+  return Number.isFinite(threshold) && threshold > 0 ? threshold : undefined;
+}
+
 const supertrend = {
   init(_: any): SupertrendState {
     return {
